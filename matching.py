@@ -1,8 +1,5 @@
-import os
 import json
-import pickle
 import numpy as np
-import pandas as pd
 from sage.all import *
 from collections import defaultdict
 from itertools import combinations as iter_combinations
@@ -31,9 +28,9 @@ def load_embeddings(fiber_indices, unique_n_dir, embeddings_dir):
     unique_lookup = {}
 
     for k in fiber_indices:
-        with open(f"{unique_n_dir}/Nlattices_unique_{k}.json") as f:
+        with open(f"{unique_n_dir}/unique_N_lattices_{k}.json") as f:
             unique_grams = json.load(f)
-        with open(f"{embeddings_dir}/N_lattice_embeddings_{k}.json") as f:
+        with open(f"{embeddings_dir}/unique_N_lattice_embeddings_{k}.json") as f:
             records = json.load(f)
 
         for rec in records:
@@ -194,6 +191,10 @@ def check_embedding_pair(e1, e2):
         "rank_T1T2": T1T2.nrows(),
         "rank_N1T2": N1T2.nrows(),
         "rank_N2T1": N2T1.nrows(),
+        "rank_N1": N1.nrows(),
+        "rank_N2": N2.nrows(),
+        "rank_T1": T1.nrows(),
+        "rank_T2": T2.nrows(),
         "C1": C1.transpose(),
         "C2": C2.transpose(),
     }
@@ -226,30 +227,6 @@ def find_good_embedding_pairs(embeddings, report_every=25):
             print(a,"/",len(embeddings), end="\r")
 
     return good_embedding_pairs
-
-
-def load_tops_dataframe(fiber_indices, tops_dir):
-    """
-    **Description:**
-    Loads the tops data from pickle files and concatenates them into a single pandas DataFrame.
-
-    **Arguments:**
-    - fiber_indices: A list of integers representing the indices of the fibers data to load.
-    - tops_dir: The directory path where the tops data pickle files are stored.
-
-    **Returns:**
-    - A pandas DataFrame containing the concatenated tops data. 
-    """
-    tops_dfs = []
-
-    for k in fiber_indices:
-        with open(f"{tops_dir}/tops_data_fiber_index_{k}.pkl", "rb") as f:
-            df = pickle.load(f).copy()
-        df["fiber_index_file"] = k
-        df["local_top_index"] = range(len(df))
-        tops_dfs.append(df)
-
-    return pd.concat(tops_dfs, ignore_index=True)
 
 
 def build_top_data(tops_df, unique_lookup):
@@ -338,7 +315,6 @@ def find_matching_top_pairs(
 ):
     kahler_cache = {}
     matching_pairs = []
-    kahler_good_embedding_pairs = 0
 
     # loop over unique embedding pairs that already passed the lattice matching conditions
     for pidx, pair_data in enumerate(good_embedding_pairs):
@@ -383,22 +359,23 @@ def find_matching_top_pairs(
                         "top_i_local": top_data[ti]["local_top_index"],
                         "top_j_fiber": top_data[tj]["fiber_index"],
                         "top_j_local": top_data[tj]["local_top_index"],
+                        "rank_N1N2": pair_data["rank_N1N2"],
+                        "rank_T1T2": pair_data["rank_T1T2"],
+                        "rank_N1T2": pair_data["rank_N1T2"],
+                        "rank_N2T1": pair_data["rank_N2T1"],
+                        "rank_N1": pair_data["rank_N1"],
+                        "rank_N2": pair_data["rank_N2"],
+                        "rank_T1": pair_data["rank_T1"],
+                        "rank_T2": pair_data["rank_T2"],
                     }
                 )
 
-        if match_count_for_embedding_pair > 0:
-            kahler_good_embedding_pairs += 1
-
         if report_every and pidx % report_every == 0:
-            processed = pidx + 1
-            pct_kahler_good = 100 * kahler_good_embedding_pairs / processed if processed else 0.0
-
             print(
                 pidx,
                 "/",
                 len(good_embedding_pairs),
-                "embedding pairs with Kahler match:",
-                f"{kahler_good_embedding_pairs}/{processed} ({pct_kahler_good:.2f}%)",
+                "embedding pairs processed,  ",
                 "top matches:",
                 len(matching_pairs),
             )

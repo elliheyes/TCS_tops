@@ -1,4 +1,6 @@
+import pickle
 import numpy as np
+import pandas as pd
 from sage.all import *
 from tops import lstar, normal_cone_lstar, dual_top_and_fiber, vb_1d_faces_and_dual
 from lattices import pic_tor_lattice, pic_lattice, N_lattice, compute_rankN, compute_rankK
@@ -104,3 +106,27 @@ def build_block_data(top, fiber):
     dual_top_vertices = [[int(j) for j in vert] for vert in dual_top.vertices()]
 
     return [top_vertices, dual_top_vertices, fiber_vertices, dual_fiber_vertices, pic_tor_lat, pic_lat, N_lat, h11, h12, rank_K]
+
+
+def load_tops_dataframe(fiber_indices, tops_dir):
+    """
+    **Description:**
+    Loads the tops data from pickle files and concatenates them into a single pandas DataFrame.
+
+    **Arguments:**
+    - fiber_indices: A list of integers representing the indices of the fibers data to load.
+    - tops_dir: The directory path where the tops data pickle files are stored.
+
+    **Returns:**
+    - A pandas DataFrame containing the concatenated tops data. 
+    """
+    tops_dfs = []
+
+    for k in fiber_indices:
+        with open(f"{tops_dir}/tops_data_fiber_index_{k}.pkl", "rb") as f:
+            df = pickle.load(f).copy()
+        df["fiber_index_file"] = k
+        df["local_top_index"] = range(len(df))
+        tops_dfs.append(df)
+    
+    return pd.concat(tops_dfs, ignore_index=True)

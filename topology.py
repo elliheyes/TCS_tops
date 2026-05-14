@@ -1,6 +1,6 @@
 def compute_betti_numbers(tops_df, pair):
-    top_i = pair["top_i"]
-    top_j = pair["top_j"]
+    top_i = pair["top_i_fiber"]
+    top_j = pair["top_j_fiber"]
 
     row_i = tops_df.iloc[top_i]
     row_j = tops_df.iloc[top_j]
