@@ -9,15 +9,14 @@ def compute_rankN(fiber, dual_fiber, vb_1d_faces, dual_non_vb_1d_faces):
     Computes the rank of the N latice.
     
     **Arguments:**
-    - SageMath polyhedron object for the fiber
-    - SageMath polyhedron object for the dual fiber
-    - List of SageMath polyhedron faces for the vertically embedded 1d faces of the fiber
-    - List of SageMath polyhedron faces for the dual non vertically embedded 1d faces in the dual fiber
+    - fiber: SageMath polyhedron object for the fiber
+    - dual_fiber: SageMath polyhedron object for the dual fiber
+    - vb_1d_faces: List of SageMath polyhedron faces for the vertically embedded 1d faces of the fiber
+    - dual_non_vb_1d_faces: List of SageMath polyhedron faces for the dual non vertically embedded 1d faces in the dual fiber
     
     **Returns:**
-    - Integer rank of N lattice 
+    - Integer rank of N lattice.
     """
-    
     rankN = len(LatticePolytope([[int(i) for i in vert] for vert in fiber.vertices()]).skeleton_points()) - 3 
     
     for i in range(len(vb_1d_faces)):
@@ -41,14 +40,14 @@ def compute_rankN(fiber, dual_fiber, vb_1d_faces, dual_non_vb_1d_faces):
 def compute_rankK(h11, rankN):
     """
     **Description:**
-    Computes the rank of the K latice from the rank of N and h11 of the building block.
+    Computes the rank of the K latice.
     
     **Arguments:**
-    - Integer h11 of building block 
-    - Integer rank of N lattice
+    - h11: integer h11 Hodge number of building block 
+    - rankN: integer rank of N lattice
     
     **Returns:**
-    - Integer rank of K lattice
+    - Integer rank of K lattice.
     """
     return h11 - rankN - 1
  
@@ -59,11 +58,11 @@ def pic_tor_lattice(fiber, dual_fiber):
     Computes the Picard toric lattice of the K3 fiber.
     
     **Arguments:**
-    - SageMath polyhedron object for the fiber
-    - SageMath polyhedron object for the dual fiber
+    - fiber: SageMath polyhedron object for the fiber
+    - dual_fiber: SageMath polyhedron object for the dual fiber
 
     **Returns:**
-    - Intersection form matrix of the Picard toric lattice
+    - Intersection form matrix of the Picard toric lattice.
     """
     pts = fiber.integral_points()
     pc = PointConfiguration(pts)
@@ -128,11 +127,11 @@ def pic_lattice(fiber, dual_fiber):
     Computes the full Picard lattice of the K3 fiber.
     
     **Arguments:**
-    - SageMath polyhedron object for the fiber
-    - SageMath polyhedron object for the dual fiber
+    - fiber: SageMath polyhedron object for the fiber
+    - dual_fiber: SageMath polyhedron object for the dual fiber
     
     **Returns:**
-    - Intersection form matrix of the full Picard lattice
+    - Intersection form matrix of the full Picard lattice.
     """
     pts = fiber.integral_points()
     pc = PointConfiguration(pts)
@@ -211,10 +210,10 @@ def N_lattice(fiber, dual_fiber, vb_1d_faces, return_basis=False):
     Computes the Gram matrix of the N lattice of the K3 fiber.
     
     **Arguments:**
-    - SageMath polyhedron object for the fiber
-    - SageMath polyhedron object for the dual fiber
-    - List of vertically embedded 1d faces of the fiber
-    - Boolean whether to return also the basis of the N lattice.
+    - fiber: SageMath polyhedron object for the fiber
+    - dual_fiber: SageMath polyhedron object for the dual fiber
+    - vb_1d_faces: List of vertically embedded 1d faces of the fiber
+    - return_basis: Boolean whether to return also the basis of the N lattice.
       If true, also returns a dictionary describing:
       - rel_pts_mult: the ordered list of prime divisors used for ZZ^num_divs
       - toric_divisors_lin_rel: the lifted basis vectors in ZZ^num_divs
@@ -222,7 +221,7 @@ def N_lattice(fiber, dual_fiber, vb_1d_faces, return_basis=False):
       - linear_relations: the linear relations used to quotient ZZ^num_divs
     
     **Returns:**
-    - Intersection form matrix of the N lattice
+    - Intersection form matrix of the N lattice.
     """
     pts = fiber.integral_points()
     pc = PointConfiguration(pts)
@@ -358,15 +357,174 @@ def N_lattice(fiber, dual_fiber, vb_1d_faces, return_basis=False):
     return matrix(inner_form_tor), basis_info
 
 
-def Gram_K3():
+def basis_intersection(A, B):
+    """"
+    **Description:**
+    Computes the intersection of two matrices A and B given by their basis matrices in the K3 lattice.
+
+    **Arguments:**
+    - A: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 latticw 
+    - B: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 lattice 
+
+    **Returns:**
+    - A SageMath matrix for the basis matrix of the intersection of A and B.
+    """
+    V = VectorSpace(QQ, 22)
+    SA = V.subspace([vector(QQ, A.row(i)) for i in range(A.nrows())])
+    SB = V.subspace([vector(QQ, B.row(i)) for i in range(B.nrows())])
+    basis = SA.intersection(SB).basis()
+    return matrix(QQ, [list(v) for v in basis]) if basis else matrix(QQ, 0, 22)
+
+
+def rows_in_row_basis(A, X):
     """
     **Description:**
-    Returns the Gram matrix of the K3 lattice.
-    
-    **Returns:**
-    - Gram matrix of the K3 lattice
-    """
-    U = matrix([[0,1],[1,0]])
-    E8 = matrix([[-2,1,0,0,0,0,0,0],[1,-2,1,0,0,0,0,0],[0,1,-2,1,0,0,0,0],[0,0,1,-2,1,0,0,0],[0,0,0,1,-2,1,0,1],[0,0,0,0,1,-2,1,0],[0,0,0,0,0,1,-2,0],[0,0,0,0,1,0,0,-2]])
-    return block_diagonal_matrix([U,U,U,E8,E8])
+    Given a matrix A and another matrix X which is a subspace of the row space of A,
+    finds the coefficients expressing the rows of X as linear combinations of the rows of A.
 
+    **Arguments:**
+    - A: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 lattice
+    - X: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 lattice 
+
+    **Returns:**
+    - C: SageMath matrix where the rows give the coefficients for expressing the rows of X in terms of the rows of A.
+    """
+    A = matrix(QQ, A)
+    X = matrix(QQ, X)
+
+    if X.nrows() == 0:
+        return matrix(QQ, 0, A.nrows())
+
+    piv = list(A.pivots())[:A.nrows()]
+    Ap = matrix(QQ, [[A[i, j] for j in piv] for i in range(A.nrows())])
+    Xp = matrix(QQ, [[X[i, j] for j in piv] for i in range(X.nrows())])
+
+    C = Xp * Ap.inverse()
+    if C*A != X:
+        raise ValueError("Rows of X are not in the row span of A, or A is not a row basis.")
+    return C
+
+
+# define globally the standard K3 lattice: Λ_K3 = E8(-1)^2 ⊕ U^3
+negE8 = matrix(
+    QQ,
+    [
+        [-2, 1, 0, 0, 0, 0, 0, 0],
+        [1, -2, 1, 0, 0, 0, 0, 0],
+        [0, 1, -2, 1, 0, 0, 0, 1],
+        [0, 0, 1, -2, 1, 0, 0, 0],
+        [0, 0, 0, 1, -2, 1, 0, 0],
+        [0, 0, 0, 0, 1, -2, 1, 0],
+        [0, 0, 0, 0, 0, 1, -2, 0],
+        [0, 0, 1, 0, 0, 0, 0, -2],
+    ],
+)
+U = matrix(QQ, [[0, 1], [1, 0]])
+K3_GRAM = block_diagonal_matrix([negE8, negE8, U, U, U])
+
+
+def signature_from_basis(B, tol=1e-8):
+    """
+    **Description:**
+    Computes the signature of a sublattice of K3 defined by the basis matrix.
+
+    **Arguments:**
+    - B: SageMath matrix over the rational numbers, representing the basis matrix of a sublattice of K3
+    - tol: a small positive number used to determine if an eigenvalue is considered zero
+
+    **Returns:**
+    - A tuple (n_pos, n_zero, n_neg) where:
+        - n_pos: the number of positive eigenvalues of the Gram matrix of the sublattice
+        - n_zero: the number of eigenvalues that are considered zero
+        - n_neg: the number of negative eigenvalues of the Gram matrix of the sublattice
+    """
+    if B.nrows() == 0:
+        return (0, 0, 0)
+
+    G = B * K3_GRAM * B.transpose()
+    A = np.array([[float(G[i, j]) for j in range(G.ncols())] for i in range(G.nrows())])
+    ev = np.linalg.eigvalsh(A)
+    return (
+        int(np.sum(ev > tol)),
+        int(np.sum(abs(ev) <= tol)),
+        int(np.sum(ev < -tol)),
+    )
+
+
+def divisor_image_in_N_basis(ray, basis_info):
+    """
+    **Description:**
+    Computes the image of the toric divisor ray restricted to the K3 fiber expressed in the N basis.
+
+    **Arguments:**
+    - ray: toric divisor ray 
+    - basis_info: dictionary describing the N lattice basis 
+
+    **Returns:**
+    - Image vector of the toric divisor expressed in the N basis.
+    """
+    rel_pts_mult = basis_info["rel_pts_mult"]
+    B = matrix(QQ, basis_info["toric_divisors_lin_rel"])
+    L = matrix(QQ, basis_info["linear_relations"])
+    A = B.stack(L) 
+
+    ray_key = tuple(ZZ(c) for c in ray)
+
+    # build the vector v in ZZ^num_divs
+    num_divs = len(rel_pts_mult)
+    v = vector(QQ, [0]*num_divs)
+
+    for j, item in enumerate(rel_pts_mult):
+        point_key = tuple(ZZ(c) for c in list(item[1])+[0])
+
+        if point_key == ray_key:
+            # if p is a normal fiber point, this adds one divisor
+            # if p is a vertically embedded edge point with multiplicity, this sums over all split components
+            v[j] += 1
+
+    # if ray is not a fiber point, its restriction to the generic K3 fiber is zero
+    if v == 0:
+        return vector(QQ, [0]*B.nrows())
+
+    # v = c*B + a*L
+    C = rows_in_row_basis(A, matrix(QQ, [v]))
+
+    # first B.nrows() entries are coordinates in the N-basis.
+    return vector(QQ, C[0][:B.nrows()])
+
+
+def build_restriction_matrix(data, divisor_images_N):
+    """
+    **Description:**
+    Builds the restriction matrix from the ambient toric divisor classes to N basis coordinates.
+
+    **Arguments:**
+    - data: the list of ambient toric divisors = [(i, rho, D, Dc), ...]
+    - divisor_images_N: dictionary whose keys are rays rho and whose values
+          are the restriction of the corresponding toric divisor to the K3, expressed
+          in the chosen N-basis
+
+    **Returns:**
+    - SageMath matrix object for the restriction matrix.
+    """
+    # define the matrix of divisor classes 
+    D = matrix(QQ, [vector(QQ, t[3]) for t in data]).transpose() # rankCl x numDivs
+
+    # compute the matrix of toric divisors expressed in the chosen N basis (columns are the divisor classes in the chosen basis of the ambient lattice)
+    image_cols = []
+    for _, rho, _, _ in data:
+        key = tuple(ZZ(a) for a in rho)
+        image_cols.append(vector(QQ, divisor_images_N[key]))
+    Images = matrix(QQ, image_cols).transpose()  # rankN x numDivs
+
+    # solve for R where R*D = Images
+    try:
+        R_transpose = D.transpose().solve_right(Images.transpose())
+    except ValueError:
+        raise ValueError("Couldn't solve for the restriction matrix.")
+    R = R_transpose.transpose()
+
+    # consistency check
+    if R * D != Images:
+        raise ValueError("Internal consistency check for the restriction matrix failed: R*D != Images.")
+    return R

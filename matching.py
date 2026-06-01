@@ -1,13 +1,12 @@
 import json
-import numpy as np
 from sage.all import *
 from collections import defaultdict
 from itertools import combinations as iter_combinations
 from itertools import product as iter_product
 
 from Kahler import kahler_condition
-from lattices import N_lattice
 from tops import vb_1d_faces_and_dual
+from lattices import N_lattice, rows_in_row_basis, basis_intersection, signature_from_basis
 
 
 def load_embeddings(fiber_indices, unique_n_dir, embeddings_dir):
@@ -53,95 +52,6 @@ def load_embeddings(fiber_indices, unique_n_dir, embeddings_dir):
             unique_lookup[(k, tuple(tuple(int(x) for x in row) for row in gram))] = emb_idx
 
     return embeddings, unique_lookup
-
-
-# define the standard K3 lattice: Λ_K3 = E8(-1)^2 ⊕ U^3
-negE8 = matrix(
-    QQ,
-    [
-        [-2, 1, 0, 0, 0, 0, 0, 0],
-        [1, -2, 1, 0, 0, 0, 0, 0],
-        [0, 1, -2, 1, 0, 0, 0, 1],
-        [0, 0, 1, -2, 1, 0, 0, 0],
-        [0, 0, 0, 1, -2, 1, 0, 0],
-        [0, 0, 0, 0, 1, -2, 1, 0],
-        [0, 0, 0, 0, 0, 1, -2, 0],
-        [0, 0, 1, 0, 0, 0, 0, -2],
-    ],
-)
-U = matrix(QQ, [[0, 1], [1, 0]])
-K3_GRAM = block_diagonal_matrix([negE8, negE8, U, U, U])
-
-
-def basis_intersection(A, B):
-    """"
-    **Description:**
-    Computes the intersection of two matrices A and B given by their basis matrices.
-
-    **Arguments:**
-    - A: SageMath matrix over the rational numbers.
-    - B: SageMath matrix over the rational numbers.
-
-    **Returns:**
-    - A SageMath matrix for the basis matrix of the intersection of A and B.
-    """
-    V = VectorSpace(QQ, 22)
-    SA = V.subspace([vector(QQ, A.row(i)) for i in range(A.nrows())])
-    SB = V.subspace([vector(QQ, B.row(i)) for i in range(B.nrows())])
-    basis = SA.intersection(SB).basis()
-    return matrix(QQ, [list(v) for v in basis]) if basis else matrix(QQ, 0, 22)
-
-
-def rows_in_row_basis(A, X):
-    """
-    **Description:**
-    Given a matrix A and another matrix X whose which is a subspace of the row space of A,
-    finds the coefficients expressing the rows of X as linear combinations of the rows of A.
-
-    **Arguments:**
-    - A: SageMath matrix over the rational numbers, whose rows form a basis for a vector space.
-    - X: SageMath matrix over the rational numbers, whose rows are to be expressed in terms of the rows of A.
-
-    **Returns:**
-    - A SageMath matrix C, where the rows of C give the coefficients for expressing the rows of X in terms of the rows of A.
-    """
-    if X.nrows() == 0:
-        return matrix(QQ, 0, A.nrows())
-
-    piv = list(A.pivots())[: A.nrows()]
-    Ap = matrix(QQ, [[A[i, j] for j in piv] for i in range(A.nrows())])
-    Xp = matrix(QQ, [[X[i, j] for j in piv] for i in range(X.nrows())])
-    C = Xp * Ap.inverse()
-    assert C * A == X
-    return C
-
-
-def signature_from_basis(B, tol=1e-8):
-    """
-    **Description:**
-    Computes the signature of a sublattice of K3 defined by the basis matrix.
-
-    **Arguments:**
-    - B: SageMath matrix over the rational numbers, representing the basis matrix of a sublattice of K3. 
-    - tol: A small positive number used to determine if an eigenvalue is considered zero.
-
-    **Returns:**
-    - A tuple (n_pos, n_zero, n_neg) where:
-        - n_pos: The number of positive eigenvalues of the Gram matrix of the sublattice.
-        - n_zero: The number of eigenvalues that are considered zero.
-        - n_neg: The number of negative eigenvalues of the Gram matrix of the sublattice.
-    """
-    if B.nrows() == 0:
-        return (0, 0, 0)
-
-    G = B * K3_GRAM * B.transpose()
-    A = np.array([[float(G[i, j]) for j in range(G.ncols())] for i in range(G.nrows())])
-    ev = np.linalg.eigvalsh(A)
-    return (
-        int(np.sum(ev > tol)),
-        int(np.sum(abs(ev) <= tol)),
-        int(np.sum(ev < -tol)),
-    )
 
 
 def check_embedding_pair(e1, e2):
@@ -244,7 +154,6 @@ def build_top_data(tops_df, unique_lookup):
     """
     top_data = []
     embedding_to_tops = defaultdict(list)
-
     for idx in range(len(tops_df)):
         print("Processing top", idx, "of", len(tops_df), end="\r")
 
@@ -259,17 +168,16 @@ def build_top_data(tops_df, unique_lookup):
         N_lat, N_basis = N_lattice(fiber_3d, dual_fiber_3d, vb_1d_faces, return_basis=True)
 
         G = [[int(N_lat[i, j]) for j in range(N_lat.ncols())] for i in range(N_lat.nrows())]
-        fiber_index = int(row["fiber_index_file"])
+        fiber_index = int(row["fiber_index"])
         embedding_index = unique_lookup.get((fiber_index, tuple(tuple(int(x) for x in row) for row in G)))
         embedding_to_tops[embedding_index].append(idx)
 
         top_data.append(
             {
-                "top_index": idx,
                 "fiber_index": fiber_index,
-                "local_top_index": int(row["local_top_index"]),
-                "fiber_3d": fiber_3d,
-                "dual_fiber_3d": dual_fiber_3d,
+                "top_index": int(row["top_index"]),
+                "top": top,
+                "dual_top": dual_top,
                 "N_basis": N_basis,
                 "embedding_index": embedding_index,
             }
@@ -278,7 +186,7 @@ def build_top_data(tops_df, unique_lookup):
     return top_data, embedding_to_tops
 
 
-def cached_kahler(top_data, kahler_cache, top_idx, pair_key, basis_change):
+def cached_kahler(top_data, kahler_cache, top_idx, pair_key, intersection_basis_matrix):
     """
     **Description:**
     Checks the Kahler condition for a given top index and pair key, using a cache to avoid redundant computations.
@@ -288,7 +196,7 @@ def cached_kahler(top_data, kahler_cache, top_idx, pair_key, basis_change):
     - kahler_cache: A dictionary used to cache the results of Kahler condition checks.
     - top_idx: The index of the top to check.
     - pair_key: A tuple representing the pair of embeddings being checked.
-    - basis_change: A matrix representing the change of basis for the Kahler condition
+    - intersection_basis_matrix: basis matrix of N+ ∩ T- in N+
 
     **Returns:**
     - A boolean indicating whether the Kahler condition is satisfied for the given top and pair key.
@@ -298,10 +206,10 @@ def cached_kahler(top_data, kahler_cache, top_idx, pair_key, basis_change):
     if key not in kahler_cache:
         d = top_data[top_idx]
         kahler_cache[key] = kahler_condition(
-            d["fiber_3d"],
-            d["dual_fiber_3d"],
+            d["top"],
+            d["dual_top"],
             d["N_basis"],
-            basis_change,
+            intersection_basis_matrix,
         )
     return kahler_cache[key]
 
@@ -355,18 +263,18 @@ def find_matching_top_pairs(
                 match_count_for_embedding_pair += 1
                 matching_pairs.append(
                     {
-                        "top_i_fiber": top_data[ti]["fiber_index"],
-                        "top_i_local": top_data[ti]["local_top_index"],
-                        "top_j_fiber": top_data[tj]["fiber_index"],
-                        "top_j_local": top_data[tj]["local_top_index"],
-                        "rank_N1N2": pair_data["rank_N1N2"],
-                        "rank_T1T2": pair_data["rank_T1T2"],
-                        "rank_N1T2": pair_data["rank_N1T2"],
-                        "rank_N2T1": pair_data["rank_N2T1"],
+                        "fiber_i": top_data[ti]["fiber_index"],
+                        "top_i": top_data[ti]["top_index"],
+                        "fiber_j": top_data[tj]["fiber_index"],
+                        "top_j": top_data[tj]["top_index"],
                         "rank_N1": pair_data["rank_N1"],
                         "rank_N2": pair_data["rank_N2"],
                         "rank_T1": pair_data["rank_T1"],
                         "rank_T2": pair_data["rank_T2"],
+                        "rank_N1N2": pair_data["rank_N1N2"],
+                        "rank_N1T2": pair_data["rank_N1T2"],
+                        "rank_N2T1": pair_data["rank_N2T1"],
+                        "rank_T1T2": pair_data["rank_T1T2"],
                     }
                 )
 
@@ -375,7 +283,7 @@ def find_matching_top_pairs(
                 pidx,
                 "/",
                 len(good_embedding_pairs),
-                "embedding pairs processed,  ",
+                "embedding pairs checked,",
                 "top matches:",
                 len(matching_pairs),
             )

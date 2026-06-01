@@ -9,14 +9,14 @@ from lattices import pic_tor_lattice, pic_lattice, N_lattice, compute_rankN, com
 def h11_building_block(top, dual_top):
     """ 
     **Description:**
-    Compute h^{1,1} of the building block Z.
+    Computes h^{1,1} of the building block.
     
     **Arguments:**
-    - SageMath polyhedron object for the top
-    - SageMath polyhedron object for the dual top
+    - top: SageMath polyhedron object for the top
+    - dual_top: SageMath polyhedron object for the dual top
     
     **Returns:**
-    - h11 integer value
+    - Integer value for h11 Hodge number of the building block.
     """ 
     h = -4
 
@@ -33,15 +33,15 @@ def h11_building_block(top, dual_top):
 def h12_building_block(top, dual_top, dual_fiber):
     """ 
     **Description:**
-    Compute h^{1,2} of the building block Z.
+    Computes h^{1,2} of the building block.
     
     **Arguments:**
-    - SageMath polyhedron object for the top
-    - SageMath polyhedron object for the dual top
-    - SageMath polyhedron object for the dual fiber
+    - top: SageMath polyhedron object for the top
+    - dual_top: SageMath polyhedron object for the dual top
+    - dual_fiber: SageMath polyhedron object for the dual fiber
     
     **Returns:**
-    - h12 integer value
+    - Integer value for h12 Hodge number of the building block.
     """ 
     h = len(dual_top.integral_points()) - len(dual_fiber.integral_points())
 
@@ -57,23 +57,24 @@ def h12_building_block(top, dual_top, dual_fiber):
 def build_block_data(top, fiber):
     """
     **Description:**
-    Compute the list of data associated to the top and fiber.
+    Computes the data associated to the building block from the given top and fiber.
 
     **Arguments:**
-    - SageMath polyhedron object for the top
-    - SageMath polyhedron object for the fiber
-    
+    - top: SageMath polyhedron object for the top
+    - fiber: SageMath polyhedron object for the fiber
+
     **Returns:**
-    - Top polyhedron vertices list 
-    - Dual top polyhedron vertices list
-    - Fiber polyhedron vertices list
-    - Dual fiber polyhedron vertices list
-    - Intersection form matrix of the Picard toric lattice
-    - Intersection form matrix of the full Picard lattice
-    - Intersection form matrix of the N lattice
-    - Integer h11 of the building block
-    - Integer h12 of the building block
-    - Integer rank of the K lattice
+    Dictionary with the following keys and values:
+        - Top polyhedron vertices list 
+        - Dual top polyhedron vertices list
+        - Fiber polyhedron vertices list
+        - Dual fiber polyhedron vertices list
+        - Intersection form matrix of the Picard toric lattice
+        - Intersection form matrix of the full Picard lattice
+        - Intersection form matrix of the N lattice
+        - Integer h11 of the building block
+        - Integer h12 of the building block
+        - Integer rank of the K lattice
     """
     # build the ambient polytope 
     poly = Polyhedron([[0,0,0,-1]]+[[int(j) for j in vert] for vert in top.vertices()])
@@ -105,7 +106,18 @@ def build_block_data(top, fiber):
     top_vertices = [[int(j) for j in vert] for vert in top.vertices()]
     dual_top_vertices = [[int(j) for j in vert] for vert in dual_top.vertices()]
 
-    return [top_vertices, dual_top_vertices, fiber_vertices, dual_fiber_vertices, pic_tor_lat, pic_lat, N_lat, h11, h12, rank_K]
+    return {
+        "top vertices": top_vertices,
+        "dual top vertices": dual_top_vertices,
+        "fiber vertices": fiber_vertices,
+        "dual fiber vertices": dual_fiber_vertices,
+        "picard toric lattice": pic_tor_lat,
+        "picard lattice": pic_lat,
+        "N lattice": N_lat,
+        "h11": int(h11),
+        "h12": int(h12),
+        "rank K": int(rank_K)
+    }
 
 
 def load_tops_dataframe(fiber_indices, tops_dir):
@@ -125,8 +137,8 @@ def load_tops_dataframe(fiber_indices, tops_dir):
     for k in fiber_indices:
         with open(f"{tops_dir}/tops_data_fiber_index_{k}.pkl", "rb") as f:
             df = pickle.load(f).copy()
-        df["fiber_index_file"] = k
-        df["local_top_index"] = range(len(df))
+        df["fiber_index"] = k
+        df["top_index"] = range(len(df))
         tops_dfs.append(df)
-    
+
     return pd.concat(tops_dfs, ignore_index=True)

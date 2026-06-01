@@ -1,9 +1,15 @@
 def compute_betti_numbers(tops_df, pair):
-    top_i = pair["top_i_fiber"]
-    top_j = pair["top_j_fiber"]
+    fiber_i = pair["fiber_i"]
+    fiber_j = pair["fiber_j"]
+    top_i = pair["top_i"]
+    top_j = pair["top_j"]
 
-    row_i = tops_df.iloc[top_i]
-    row_j = tops_df.iloc[top_j]
+    row_i = tops_df.loc[
+        (tops_df["fiber_index"] == fiber_i) & (tops_df["top_index"] == top_i)
+    ].iloc[0]
+    row_j = tops_df.loc[
+        (tops_df["fiber_index"] == fiber_j) & (tops_df["top_index"] == top_j)
+    ].iloc[0]
 
     h12_1 = row_i["h12s"]
     h12_2 = row_j["h12s"]
