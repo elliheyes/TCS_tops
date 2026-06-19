@@ -1,76 +1,26 @@
-import json
 from sage.all import *
-from collections import defaultdict
-from itertools import combinations as iter_combinations
-from itertools import product as iter_product
-
 from Kahler import kahler_condition
 from tops import vb_1d_faces_and_dual
 from lattices import N_lattice, rows_in_row_basis, basis_intersection, signature_from_basis
 
 
-def load_embeddings(fiber_indices, unique_n_dir, embeddings_dir):
+def check_pair(top_data_1, top_data_2):
     """
     **Description:**
-    Loads the lattice embedding data from JSON files and constructs a list of embeddings along with a lookup dictionary.
+    Checks whether a pair of tops satisfy the matching conditions
 
     **Arguments:**
-    - fiber_indices: A list of integers representing the indices of the fibers data to load.
-    - unique_n_dir: The directory path where the unique N lattice JSON files are stored.
-    - embeddings_dir: The directory path where the lattice embedding JSON files are stored.
+    - top_data_1: A dictionary containing information about the the first top.
+    - top_data_2: A dictionary containing information about the the second top.
 
     **Returns:**
-    - embeddings: A list of dictionaries, where each dictionary contains information about a lattice embedding
-    - unique_lookup: A dictionary mapping (file_index, gram) tuples to embedding indices
+    - True if the pair satisfy all the matching conditions, or False otherwise
     """
-    embeddings = []
-    unique_lookup = {}
 
-    for k in fiber_indices:
-        with open(f"{unique_n_dir}/unique_N_lattices_{k}.json") as f:
-            unique_grams = json.load(f)
-        with open(f"{embeddings_dir}/unique_N_lattice_embeddings_{k}.json") as f:
-            records = json.load(f)
-
-        for rec in records:
-            local = int(rec["local_index"])
-            gram = unique_grams[local - 1]
-            emb_idx = len(embeddings) + 1
-
-            emb = {
-                "embedding_index": emb_idx,
-                "fiber_index": k,
-                "local_index": local,
-                "ok": bool(rec.get("ok")),
-                "gram": gram,
-            }
-            if emb["ok"]:
-                emb["N"] = matrix(QQ, [[QQ(x["num"]) / QQ(x["den"]) for x in row] for row in rec["BN_rows"]])
-                emb["T"] = matrix(QQ, [[QQ(x["num"]) / QQ(x["den"]) for x in row] for row in rec["BT_rows"]])
-
-            embeddings.append(emb)
-            unique_lookup[(k, tuple(tuple(int(x) for x in row) for row in gram))] = emb_idx
-
-    return embeddings, unique_lookup
-
-
-def check_embedding_pair(e1, e2):
-    """
-    **Description:**
-    Checks whether a pair of tops satisfy the lattice matching conditions. 
-
-    **Arguments:**
-    - e1: A dictionary containing information about the the primitive embeddings of N and T.
-    - e2: A dictionary containing information about the the primitive embeddings of N and T.
-
-    **Returns:**
-    - A dictionary containing information about the embedding pair and the results of the checks, 
-    or None if the pair does not satisfy the conditions.
-    """
-    if not e1["ok"] or not e2["ok"]:
-        return None
-
-    N1, T1, N2, T2 = e1["N"], e1["T"], e2["N"], e2["T"]
+    N1 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_1["N_embedding_basis_in_K3"]])
+    T1 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_1["T_embedding_basis_in_K3"]])
+    N2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["N_embedding_basis_in_K3"]])
+    T2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["T_embedding_basis_in_K3"]])
 
     N1N2 = basis_intersection(N1, N2)
     T1T2 = basis_intersection(T1, T2)
@@ -82,216 +32,52 @@ def check_embedding_pair(e1, e2):
     s_N1T2 = signature_from_basis(N1T2)
     s_N2T1 = signature_from_basis(N2T1)
 
-    conditions = {
+    lattice_conditions = {
         "neg_def_N1N2": s_N1N2[0] == 0 and s_N1N2[1] == 0,
         "one_pos_T1T2": s_T1T2[0] == 1 and s_T1T2[1] == 0,
         "one_pos_N1T2": s_N1T2[0] == 1 and s_N1T2[1] == 0,
         "one_pos_N2T1": s_N2T1[0] == 1 and s_N2T1[1] == 0,
     }
-    if not all(conditions.values()):
-        return None
+    if not all(lattice_conditions.values()):
+        return False
 
-    C1 = rows_in_row_basis(N1, N1T2)
-    C2 = rows_in_row_basis(N2, N2T1)
+    C_N1_N1T2 = rows_in_row_basis(N1, N1T2).transpose()
+    C_N2_N2T1 = rows_in_row_basis(N2, N2T1).transpose()
 
-    return {
-        "embedding_i": e1["embedding_index"],
-        "embedding_j": e2["embedding_index"],
-        "rank_N1N2": N1N2.nrows(),
-        "rank_T1T2": T1T2.nrows(),
-        "rank_N1T2": N1T2.nrows(),
-        "rank_N2T1": N2T1.nrows(),
-        "rank_N1": N1.nrows(),
-        "rank_N2": N2.nrows(),
-        "rank_T1": T1.nrows(),
-        "rank_T2": T2.nrows(),
-        "C1": C1.transpose(),
-        "C2": C2.transpose(),
-    }
+    top_1 = Polyhedron(vertices=top_data_1["top_vertices_4d"])
+    dual_top_1 = Polyhedron(vertices=top_data_1["dual_top_vertices_4d"])
+    fiber_3d_1 = Polyhedron(vertices=top_data_1["fiber_vertices_3d"])
+    dual_fiber_3d_1 = Polyhedron(vertices=top_data_1["dual_fiber_vertices_3d"])
+    dual_fiber_4d_1 = Polyhedron(vertices=[item+[0] for item in top_data_1["dual_fiber_vertices_3d"]])
 
+    vb_1d_faces_1, _ = vb_1d_faces_and_dual(top_1, dual_top_1, fiber_3d_1, dual_fiber_4d_1)
+    _, N_basis_1 = N_lattice(fiber_3d_1, dual_fiber_3d_1, vb_1d_faces_1, return_basis=True)
 
-def find_good_embedding_pairs(embeddings, report_every=25):
-    """
-    **Description:**
-    Iterates through all pairs of N and T embeddings and checks which pairs satisfy the 
-    lattice matching conditions.
+    kahler1 = kahler_condition(
+        top_1,
+        dual_top_1,
+        N_basis_1,
+        C_N1_N1T2
+    )
+    if not kahler1:
+        return False
 
-    **Arguments:**
-    - embeddings: A list of dictionaries, where each dictionary contains information about a 
-    primitive embeddings of N and T.
-    - report_every: An integer specifying how often to print progress updates.
+    top_2 = Polyhedron(vertices=top_data_2["top_vertices_4d"])
+    dual_top_2 = Polyhedron(vertices=top_data_2["dual_top_vertices_4d"])
+    fiber_3d_2 = Polyhedron(vertices=top_data_2["fiber_vertices_3d"])
+    dual_fiber_3d_2 = Polyhedron(vertices=top_data_2["dual_fiber_vertices_3d"])
+    dual_fiber_4d_2 = Polyhedron(vertices=[item+[0] for item in top_data_2["dual_fiber_vertices_3d"]])
 
-    **Returns:**
-    - A list of dictionaries, where each dictionary contains information about a pair of embeddings 
-    that satisfy the lattice matching conditions.
-    """
-    good_embedding_pairs = []
+    vb_1d_faces_2, _ = vb_1d_faces_and_dual(top_2, dual_top_2, fiber_3d_2, dual_fiber_4d_2)
+    _, N_basis_2 = N_lattice(fiber_3d_2, dual_fiber_3d_2, vb_1d_faces_2, return_basis=True)
 
-    for a, e1 in enumerate(embeddings):
-        for b in range(a, len(embeddings)):
-            result = check_embedding_pair(e1, embeddings[b])
-            if result is not None:
-                good_embedding_pairs.append(result)
+    kahler2 = kahler_condition(
+        top_2,
+        dual_top_2,
+        N_basis_2,
+        C_N2_N2T1
+    )
+    
+    return bool(kahler2)
 
-        if report_every and a % report_every == 0:
-            print(a,"/",len(embeddings), end="\r")
-
-    return good_embedding_pairs
-
-
-def build_top_data(tops_df, unique_lookup):
-    """
-    **Description:**
-    Builds the top data from the tops data and creates a mapping from embeddings to tops.
-
-    **Arguments:**
-    - tops_df: A pandas DataFrame containing the tops data.
-    - unique_lookup: A dictionary mapping fiber indices and basis changes to embedding indices.
-
-    **Returns:**
-    - top_data: A list of dictionaries containing information about each top.
-    - embedding_to_tops: A dictionary mapping embedding indices to lists of top indices.
-    """
-    top_data = []
-    embedding_to_tops = defaultdict(list)
-    for idx in range(len(tops_df)):
-        print("Processing top", idx, "of", len(tops_df), end="\r")
-
-        row = tops_df.iloc[idx]
-        top = Polyhedron(row["tops"])
-        dual_top = Polyhedron(row["dual tops"])
-        fiber_3d = Polyhedron([v[:3] for v in row["fibers"]])
-        dual_fiber_3d = Polyhedron([v[:3] for v in row["dual fibers"]])
-        dual_fiber_4d = Polyhedron([list(v[:3]) + [0] for v in row["dual fibers"]])
-
-        vb_1d_faces, _ = vb_1d_faces_and_dual(top, dual_top, fiber_3d, dual_fiber_4d)
-        N_lat, N_basis = N_lattice(fiber_3d, dual_fiber_3d, vb_1d_faces, return_basis=True)
-
-        G = [[int(N_lat[i, j]) for j in range(N_lat.ncols())] for i in range(N_lat.nrows())]
-        fiber_index = int(row["fiber_index"])
-        embedding_index = unique_lookup.get((fiber_index, tuple(tuple(int(x) for x in row) for row in G)))
-        embedding_to_tops[embedding_index].append(idx)
-
-        top_data.append(
-            {
-                "fiber_index": fiber_index,
-                "top_index": int(row["top_index"]),
-                "top": top,
-                "dual_top": dual_top,
-                "N_basis": N_basis,
-                "embedding_index": embedding_index,
-            }
-        )
-
-    return top_data, embedding_to_tops
-
-
-def cached_kahler(top_data, kahler_cache, top_idx, pair_key, intersection_basis_matrix):
-    """
-    **Description:**
-    Checks the Kahler condition for a given top index and pair key, using a cache to avoid redundant computations.
-
-    **Arguments:**
-    - top_data: A list of dictionaries containing information about each top.
-    - kahler_cache: A dictionary used to cache the results of Kahler condition checks.
-    - top_idx: The index of the top to check.
-    - pair_key: A tuple representing the pair of embeddings being checked.
-    - intersection_basis_matrix: basis matrix of N+ ∩ T- in N+
-
-    **Returns:**
-    - A boolean indicating whether the Kahler condition is satisfied for the given top and pair key.
-    """
-
-    key = (top_idx, pair_key)
-    if key not in kahler_cache:
-        d = top_data[top_idx]
-        kahler_cache[key] = kahler_condition(
-            d["top"],
-            d["dual_top"],
-            d["N_basis"],
-            intersection_basis_matrix,
-        )
-    return kahler_cache[key]
-
-
-def find_matching_top_pairs(
-    good_embedding_pairs,
-    embedding_to_tops,
-    top_data,
-    output_path=None,
-    report_every=50,
-):
-    kahler_cache = {}
-    matching_pairs = []
-
-    # loop over unique embedding pairs that already passed the lattice matching conditions
-    for pidx, pair_data in enumerate(good_embedding_pairs):
-        # extract the embedding indices for the pair of embeddings being checked
-        ei = pair_data["embedding_i"]
-        ej = pair_data["embedding_j"]
-
-        # get all tops whose N-lattice embedding corresponds to embedding ei or ej
-        tops_i = embedding_to_tops.get(ei, [])
-        tops_j = embedding_to_tops.get(ej, [])
-        pair_key = (ei, ej)
-
-        # get list of top pairs for the pair of unique embeddings
-        top_pairs = iter_combinations(tops_i, 2) if ei == ej else iter_product(tops_i, tops_j)
-
-        candidate_count = 0
-        match_count_for_embedding_pair = 0
-        for ti, tj in top_pairs:
-            candidate_count += 1
-
-            # check the Kähler condition for the tops
-            ok1 = cached_kahler(
-                top_data,
-                kahler_cache,
-                ti,
-                pair_key,
-                pair_data["C1"],
-            )
-            ok2 = cached_kahler(
-                top_data,
-                kahler_cache,
-                tj,
-                pair_key,
-                pair_data["C2"],
-            )
-
-            if ok1 and ok2:
-                match_count_for_embedding_pair += 1
-                matching_pairs.append(
-                    {
-                        "fiber_i": top_data[ti]["fiber_index"],
-                        "top_i": top_data[ti]["top_index"],
-                        "fiber_j": top_data[tj]["fiber_index"],
-                        "top_j": top_data[tj]["top_index"],
-                        "rank_N1": pair_data["rank_N1"],
-                        "rank_N2": pair_data["rank_N2"],
-                        "rank_T1": pair_data["rank_T1"],
-                        "rank_T2": pair_data["rank_T2"],
-                        "rank_N1N2": pair_data["rank_N1N2"],
-                        "rank_N1T2": pair_data["rank_N1T2"],
-                        "rank_N2T1": pair_data["rank_N2T1"],
-                        "rank_T1T2": pair_data["rank_T1T2"],
-                    }
-                )
-
-        if report_every and pidx % report_every == 0:
-            print(
-                pidx,
-                "/",
-                len(good_embedding_pairs),
-                "embedding pairs checked,",
-                "top matches:",
-                len(matching_pairs),
-            )
-
-    if output_path is not None:
-        with open(output_path, "w") as f:
-            json.dump(matching_pairs, f, indent=2)
-
-    return matching_pairs
-
-
+    

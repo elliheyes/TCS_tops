@@ -27,32 +27,26 @@ B_E82 = vcat(basis_matrix(E82), B_U3)
 
 
 # define the Gram matrix for the negative definite even unimodular lattice D16^+(-1)
-function d16plus_gram()
-    G = zero_matrix(ZZ, 16, 16)
-
-    for i in 1:14
-        G[i, i] = 2
-    end
-
-    for i in 1:13
-        G[i, i + 1] = -1
-        G[i + 1, i] = -1
-    end
-
-    G[15, 15] = 2
-    G[13, 15] = -1
-    G[15, 13] = -1
-    G[15, 16] = 1
-    G[16, 15] = 1
-    G[16, 16] = 4
-
-    return G
+D16p_gram = zero_matrix(ZZ, 16, 16)
+for i in 1:14
+    D16p_gram[i, i] = 2
 end
-D16p_neg = integer_lattice(gram = -d16plus_gram())
+for i in 1:13
+    D16p_gram[i, i + 1] = -1
+    D16p_gram[i + 1, i] = -1
+end
+D16p_gram[15, 15] = 2
+D16p_gram[13, 15] = -1
+D16p_gram[15, 13] = -1
+D16p_gram[15, 16] = 1
+D16p_gram[16, 15] = 1
+D16p_gram[16, 16] = 4
+
+D16p_neg = integer_lattice(gram=-D16p_gram)
 
 
 # build an adapted basis of the standard K3 lattice with Gram D16^+(-1) ⊕ U^3
-function d16plus_u3_basis(K3::ZZLat, BK3, D16p_neg::ZZLat; max_tries::Int = 1000)
+function d16plus_u3_basis(max_tries::Int = 1000)
     V0 = ambient_space(K3)
 
     # work only in the first E8(-1)^2 ⊕ U summand
@@ -64,8 +58,6 @@ function d16plus_u3_basis(K3::ZZLat, BK3, D16p_neg::ZZLat; max_tries::Int = 1000
     rng = MersenneTwister(1)
 
     for _ in 1:max_tries
-        println("Trying to find a suitable vector in R0...")
-
         vcoords = matrix(QQ, 1, rank(R0), rand(rng, 0:1, rank(R0)))
         iszero(vcoords) && continue
 
@@ -102,7 +94,116 @@ function d16plus_u3_basis(K3::ZZLat, BK3, D16p_neg::ZZLat; max_tries::Int = 1000
         end
     end
 end
-B_D16p_U3 = d16plus_u3_basis(K3, BK3, D16p_neg)
+B_D16p_U3 = d16plus_u3_basis()
+
+
+function random_unimodular_matrix(n; rng = MersenneTwister(1), steps = 40)
+    P = identity_matrix(ZZ, n)
+
+    for _ in 1:steps
+        i = rand(rng, 1:n)
+        j = rand(rng, 1:n)
+        i == j && continue
+
+        a = rand(rng, [-2, -1, 1, 2])
+
+        for c in 1:n
+            P[i, c] = P[i, c] + a * P[j, c]
+        end
+    end
+
+    return P
+end
+
+
+function hyperbolic_plane_candidate(Lwork, Lamb; rng = MersenneTwister(1), randomize = false)
+    Bwork = basis_matrix(Lwork)
+    G = gram_matrix(Lwork)
+    n = rank(Lwork)
+
+    P = randomize ? random_unimodular_matrix(n; rng = rng) : identity_matrix(ZZ, n)
+
+    Lcoord = integer_lattice(gram = P * G * transpose(P))
+    Ucoord = Oscar.find_hyperbolic_plane(Lcoord)
+
+    B = basis_matrix(Ucoord) * P * Bwork
+    return lattice_in_same_ambient_space(Lamb, B)
+end
+
+
+function standard_U_basis(Uraw, V)
+    B = basis_matrix(Uraw)
+
+    f = B[1:1, :]
+    s = B[2:2, :]
+
+    fs = inner_product(V, f, s)[1, 1]
+    if fs == -1
+        f = -f
+        fs = 1
+    end
+
+    fs == 1 || error("Unexpected hyperbolic plane pairing: $fs")
+
+    ss = inner_product(V, s, s)[1, 1]
+    e = s - (ss * 1//2) * f
+
+    return vcat(f, e)
+end
+
+
+function split_off_standard_U3(L; tries_per_level = 100, rng = MersenneTwister(1))
+    V = ambient_space(L)
+
+    function search(Lwork, BU3, depth)
+        if depth == 3
+            U3 = lattice_in_same_ambient_space(L, BU3)
+            M16 = orthogonal_submodule(L, U3)
+
+            if abs(det(gram_matrix(M16))) == 1
+                return BU3, U3, M16
+            else
+                return nothing
+            end
+        end
+
+        for attempt in 1:tries_per_level
+            try
+                Uraw = hyperbolic_plane_candidate(
+                    Lwork,
+                    L;
+                    rng = rng,
+                    randomize = attempt > 1,
+                )
+
+                BU = standard_U_basis(Uraw, V)
+                BU3_next = vcat(BU3, BU)
+
+                U_partial = lattice_in_same_ambient_space(L, BU3_next)
+                M_partial = orthogonal_submodule(L, U_partial)
+
+                # This is the key primitivity/unimodularity test.
+                abs(det(gram_matrix(M_partial))) == 1 || continue
+
+                result = search(M_partial, BU3_next, depth + 1)
+                result !== nothing && return result
+
+            catch err
+                continue
+            end
+        end
+
+        return nothing
+    end
+
+    result = search(L, zero_matrix(QQ, 0, degree(L)), 0)
+
+    if result === nothing
+        return nothing, nothing, nothing
+    end
+
+    return result
+end
 
 
 # define a function that given an primitive embedding output by Oscar, transports 
@@ -112,12 +213,9 @@ function transport_embedding_to_standard_k3(K3i::ZZLat, N::ZZLat, T::ZZLat)
     K3i_LLL = lll(K3i)
     BK3i_LLL = basis_matrix(K3i_LLL)
 
-    # in the LLL-reduced basis the hyperbolic pairs appear at opposite ends: (1,22), (2,21), (3,20)
+    # in the LLL-reduced basis the hyperbolic pairs appear 
     # reorder them as three standard U blocks
-    BU3_i = BK3i_LLL[[1, 22, 2, 21, 3, 20], :]
-    U3_i = lattice_in_same_ambient_space(K3i_LLL, BU3_i)
-
-    M16_i = orthogonal_submodule(K3i_LLL, U3_i)
+    BU3_i, U3_i, M16_i = split_off_standard_U3(K3i_LLL; tries_per_level = 200)
 
     # adapted domain basis for K3i_LLL: first the definite M16 block, then the U^3 block
     Bdom = vcat(basis_matrix(M16_i), BU3_i)
@@ -154,7 +252,12 @@ function transport_embedding_to_standard_k3(K3i::ZZLat, N::ZZLat, T::ZZLat)
 end
 
 
-# functions for reading Gram matrices from JSON and converting them into Oscar integer lattices.
+# functions for reading Gram matrices from JSON and converting them into Oscar integer lattices
+
+function read_raw_lattice_data(path::AbstractString)
+    return JSON3.read(read(path, String), Vector{Vector{Vector{Int}}})
+end
+
 function gram_data_to_integer_lattice(G)
     n = length(G)
     gram = matrix(Oscar.ZZ, n, n, vcat(G...))
@@ -173,8 +276,4 @@ function row_generators(M::QQMatrix)
         rows[i] = [M[i, j] for j in 1:c]
     end
     return rows
-end
-
-function read_raw_lattice_data(path::AbstractString)
-    return JSON3.read(read(path, String), Vector{Vector{Vector{Int}}})
 end

@@ -1,28 +1,29 @@
-def compute_betti_numbers(tops_df, pair):
-    fiber_i = pair["fiber_i"]
-    fiber_j = pair["fiber_j"]
-    top_i = pair["top_i"]
-    top_j = pair["top_j"]
+from sage.all import *
+from lattices import basis_intersection
 
-    row_i = tops_df.loc[
-        (tops_df["fiber_index"] == fiber_i) & (tops_df["top_index"] == top_i)
-    ].iloc[0]
-    row_j = tops_df.loc[
-        (tops_df["fiber_index"] == fiber_j) & (tops_df["top_index"] == top_j)
-    ].iloc[0]
 
-    h12_1 = row_i["h12s"]
-    h12_2 = row_j["h12s"]
+def compute_betti_numbers(top_data_1, top_data_2):
+    h12_1 = top_data_1["h12_building_block"]
+    h12_2 = top_data_1["h12_building_block"]
 
-    rank_K1 = row_i["rank Ks"]
-    rank_K2 = row_j["rank Ks"]
+    rank_K1 = top_data_1["rank_K_lattice"]
+    rank_K2 = top_data_2["rank_K_lattice"]
 
-    rank_N1 = pair["rank_N1"]
-    rank_N2 = pair["rank_N2"]
+    rank_N1 = top_data_1["rank_N_lattice"]
+    rank_N2 = top_data_2["rank_N_lattice"]
 
-    rank_N1N2 = pair["rank_N1N2"]
-    rank_N1T2 = pair["rank_N1T2"]
-    rank_N2T1 = pair["rank_N2T1"]
+    N1 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_1["N_embedding_basis_in_K3"]])
+    T1 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_1["T_embedding_basis_in_K3"]])
+    N2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["N_embedding_basis_in_K3"]])
+    T2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["T_embedding_basis_in_K3"]])
+
+    N1N2 = basis_intersection(N1, N2)
+    N1T2 = basis_intersection(N1, T2)
+    N2T1 = basis_intersection(N2, T1)
+
+    rank_N1N2 = N1N2.nrows()
+    rank_N1T2 = N1T2.nrows()
+    rank_N2T1 = N2T1.nrows()
 
     b2 = rank_N1N2 + rank_K1 + rank_K2
     b3 = rank_N1N2 + rank_N1T2 + rank_N2T1 - rank_N1 - rank_N2 + 2*h12_1 + 2*h12_2 + rank_K1 + rank_K2 + 23

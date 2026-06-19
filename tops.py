@@ -10,14 +10,14 @@ from sage.geometry.polyhedron.ppl_lattice_polytope import LatticePolytope_PPL
 def poly_is_reflexive(poly, ambient_dim):
     """
     **Description:**
-    Checks whether a given polyhedron in any dimensional ambient lattice is reflexive.
+    Checks whether a given polyhedron in any dimensional ambient lattice is reflexive
     
     **Arguments:**
     - poly: SageMath polyhedron object 
     - ambient_dim: dimension of the ambient lattice
     
     **Returns:**
-    - 1 (0) if the polyhedron is (not) reflexive.
+    - 1 (0) if the polyhedron is (not) reflexive
     """
     # check if subpolyhedron contains the origin as an interior point
     if poly.interior_contains([0 for i in range(ambient_dim)]):
@@ -33,27 +33,26 @@ def poly_is_reflexive(poly, ambient_dim):
 def find_reflexive_sub_polys(ambient_poly, dim):
     """
     **Description:**
-    Finds all reflexive subpolyhedrons of a given dimension inside an ambient polyhedron.
+    Finds all reflexive subpolyhedrons of a given dimension inside an ambient polyhedron
     
     **Arguments:**
     - ambient_poly: SageMath polyhedron object for the ambient polyhedron
     - dim: dimension of the subpolyhedrons
     
     **Returns:**
-    - List of SageMath polyhedron objects for the reflexive subpolyhedrons.
+    - List of SageMath polyhedron objects for the reflexive subpolyhedrons
     """
-    # get the full list of points of the polyhedron (not including the origin)
     points = []
     for point in ambient_poly.integral_points():
         if list(point) != [0 for i in range(ambient_poly.dim())]:
             points.append(list(point))
             
-    # get the list of point indices tuples
+    # define list of point indices tuples
     combs = list(combinations([int(j) for j in range(len(points))], int(dim))) 
     
     sub_polys, sub_poly_verts = [], []
     for comb in combs:
-        # get sublattice hyperplane
+        # define sublattice hyperplane
         sublattice = [points[i] for i in comb]
         hyper = Polyhedron(sublattice).Hrepresentation()[0]
         
@@ -78,7 +77,7 @@ def find_reflexive_sub_polys(ambient_poly, dim):
 def transform_fiber(fiber, poly):
     """
     **Description:**
-    Transforms 3d subpolyhedron fiber so that normal vector m0 is [0,0,0,1].
+    Transforms 3d subpolyhedron fiber so that normal vector m0 is [0,0,0,1]
     
     **Arguments:**
     - fiber: SageMath polyhedron object for the 3d fiber
@@ -89,18 +88,22 @@ def transform_fiber(fiber, poly):
     - SageMath polyhedron object for the transformed 4d ambient polyhedron
     - Or None if no integer transformation matrix is found
     """
-    # define vertices lists
     fiber_vertices = [[int(j) for j in vert] for vert in fiber.vertices()]
     poly_vertices = [[int(j) for j in vert] for vert in poly.vertices()]
     
     # define intial m0 vector
     m0 = [i for i in fiber.Hrepresentation()[0][1:]]
     
-    # define varables and determinant equation 
     A11, A12, A13, A14, A21, A22, A23, A24, A31, A32, A33, A34 = sympy.symbols('A11, A12, A13, A14, A21, A22, A23, A24, A31, A32, A33, A34')
-    Eqs = [sympy.Eq(A11*A22*A33*m0[3] + A11*A23*A34*m0[1] + A11*A24*A32*m0[2] - A11*A24*A33*m0[1] - A11*A23*A32*m0[3] - A11*A22*A34*m0[2] - A12*A21*A33*m0[3] - A13*A21*A34*m0[1] - A14*A21*A32*m0[2] + A14*A21*A33*m0[1] + A13*A21*A32*m0[3] + A12*A21*A34*m0[2] + A12*A23*A31*m0[3] + A13*A24*A31*m0[1] + A14*A22*A31*m0[2] - A14*A23*A31*m0[1] - A13*A22*A31*m0[3] - A12*A24*A31*m0[2] - A12*A23*A34*m0[0] - A13*A24*A32*m0[0] - A14*A22*A33*m0[0] + A14*A23*A32*m0[0] + A13*A22*A34*m0[0] + A12*A24*A33*m0[0] - 1, 0)] # detM = 1 condition
+    
+    # detM = 1 condition
+    Eqs = [sympy.Eq(A11*A22*A33*m0[3] + A11*A23*A34*m0[1] + A11*A24*A32*m0[2] - A11*A24*A33*m0[1]
+                    - A11*A23*A32*m0[3] - A11*A22*A34*m0[2] - A12*A21*A33*m0[3] - A13*A21*A34*m0[1]
+                    - A14*A21*A32*m0[2] + A14*A21*A33*m0[1] + A13*A21*A32*m0[3] + A12*A21*A34*m0[2]
+                    + A12*A23*A31*m0[3] + A13*A24*A31*m0[1] + A14*A22*A31*m0[2] - A14*A23*A31*m0[1]
+                    - A13*A22*A31*m0[3] - A12*A24*A31*m0[2] - A12*A23*A34*m0[0] - A13*A24*A32*m0[0]
+                    - A14*A22*A33*m0[0] + A14*A23*A32*m0[0] + A13*A22*A34*m0[0] + A12*A24*A33*m0[0] - 1, 0)]
 
-    # solve 
     output = sympy.solvers.solve(Eqs, [A11, A12, A13, A14, A21, A22, A23, A24, A31, A32, A33, A34], dict=True) 
 
     # randomly assign values for independent variables until integer transformation matrix is found  
@@ -121,7 +124,10 @@ def transform_fiber(fiber, poly):
         # check if there are any infinities
         infin = False
         for item in list(M):
-            if not (type(item) == sympy.core.numbers.Integer or type(item) == sympy.core.numbers.One or type(item) == sympy.core.numbers.NegativeOne or type(item) == sympy.core.numbers.Zero):
+            if not (type(item) == sympy.core.numbers.Integer 
+                    or type(item) == sympy.core.numbers.One 
+                    or type(item) == sympy.core.numbers.NegativeOne 
+                    or type(item) == sympy.core.numbers.Zero):
                 infin = True
                 break
 
@@ -138,7 +144,7 @@ def transform_fiber(fiber, poly):
         # get new m0 vector
         m0 = [j for j in Polyhedron(new_fiber_vertices).Hrepresentation()[0][1:]]
 
-        # check that transformed fiber is reflexive
+        # check that transformed fiber is reflexive and m0 is equal to (0,0,0,1)
         if poly_is_reflexive(Polyhedron(new_fiber_vertices), 4) and m0 == [0,0,0,1]:
             # transform ambient polytope points by transformation matrix
             new_poly_vertices = [list(np.matmul(np.array(M),np.array(point))) for point in poly_vertices]
@@ -147,7 +153,6 @@ def transform_fiber(fiber, poly):
             return Polyhedron(new_fiber_vertices), Polyhedron(new_poly_vertices)
         else:
             return None
-
     else:
         return None
 
@@ -155,7 +160,7 @@ def transform_fiber(fiber, poly):
 def dual_top_and_fiber(top):
     """
     **Description:**
-    Computes the dual top and dual fiber from a given top.
+    Computes the dual top and dual fiber from a given top
     
     **Arguments:**
     - top: SageMath polyhedron object for the top
@@ -164,24 +169,18 @@ def dual_top_and_fiber(top):
     - SageMath polyhedron object for the dual top
     - SageMath polyhedron object for the dual fiber
     """
-    # define the list of top points
     top_points = [[int(i) for i in point] for point in top.vertices()]
 
-    # define the reflexive polytope from the top by adding v0=[0,0,0,-1]
     poly = Polyhedron([[0,0,0,-1]]+ top_points)
 
-    # get the dual reflexive polytope
     dual = poly.polar()
 
-    # define the dual top by taking the points of the dual reflexive polytope
     dual_top_points = []
     for point in dual.integral_points():
         if np.dot(point,[0,0,0,-1]) >= 0:
             dual_top_points.append(point)
     dual_top = Polyhedron(dual_top_points)
 
-
-    # get the dual fiber from the dual reflexive polytope
     dual_fiber_points = []
     for point1 in dual.integral_points():
         test = True
@@ -202,32 +201,24 @@ def dual_top_and_fiber(top):
 def is_projecting(top, fiber):
     """
     **Description:**
-    Determines whether a top is projecting.
+    Determines whether a top is projecting
     
     **Arguments:**
     - top: SageMath polyhedron object for the top
     - fiber: SageMath polyhedron object for the fiber
     
     **Returns:**
-    - 1 (0) if the polytope is (not) projecting.
+    - 1 (0) if the polytope is (not) projecting
     """
-    # get the list of top vertices projected onto the fiber
-    proj_verts = []
-    for vertex in [list(vert) for vert in top.vertices()]:
-        proj_verts.append([vertex[0],vertex[1],vertex[2]])
-     
-    # get the list of fiber points
-    fiber_points = []
-    for point in [list(p) for p in fiber.integral_points()]:
-        fiber_points.append([point[0],point[1],point[2]])
-    
+    proj_verts = [list(vert)[:3] for vert in top.vertices()]
+    fiber_points = [list(p)[:3] for p in fiber.integral_points()]
     return all(pts in fiber_points for pts in proj_verts)
     
 
 def minimal_tops(fiber):
     """
     **Description:**
-    Constructs all minimal tops using polytope lattice automorphisms.
+    Constructs all minimal tops using polytope lattice automorphisms
     
     **Arguments:**
     - fiber: SageMath polyhedron object for the fiber
@@ -248,28 +239,26 @@ def minimal_tops(fiber):
         top = Polyhedron(topverts)
         if is_projecting(top, fiber):
             all_min_tops.append(top)
+
     return all_min_tops
 
 
 def maximal_tops(fiber):
     """
     **Description:**
-    Constructs all maximal tops from the list of minimal tops.
+    Constructs all maximal tops from the list of minimal tops
     
     **Arguments:**
     - fiber: SageMath polyhedron object for the fiber
     
     **Returns:**
-    - List of SageMath polyhedron objects for the maximal tops.
+    - List of SageMath polyhedron objects for the maximal tops
     """
-    # get minimal tops 
     min_tops = minimal_tops(fiber.polar())    
 
-    # for each minimal top, get the corresponding maximal top
     all_max_tops = []
     for top in min_tops:
-        # compute dual top
-        dual_top, dual_fiber = dual_top_and_fiber(top)
+        dual_top, _ = dual_top_and_fiber(top)
 
         # flip last coordinate to get maximal top
         verts = []
@@ -285,14 +274,14 @@ def maximal_tops(fiber):
 def build_and_check_sub_top(elem, fiber_points):
     """
     **Description:**
-    Constructs subpolyhedron from given heights and check if it is a projecting top.
+    Constructs subpolyhedron from given heights and check if it is a projecting top
     
     **Arguments:**
     - elem: heights for each point in the fiber
     - fiber_points: list of points in the fiber
     
     **Returns:**
-    - Subpolyhedron top if it is a projecting top, else None.
+    - Subpolyhedron top if it is a projecting top, else None
     """
     fiber = Polyhedron(fiber_points)
 
@@ -307,19 +296,20 @@ def build_and_check_sub_top(elem, fiber_points):
 
     if is_projecting(sub_top, fiber) and poly.is_reflexive():
         return sub_top
+    
     return None
 
 
 def all_sub_tops(max_top):
     """
     **Description:**
-    Constructs all subpolyhedron tops by scanning over all heights. 
+    Constructs all subpolyhedron tops by scanning over all heights
     
     **Arguments:**
     - max_top: SageMath polyhedron object for the maximal top
     
     **Returns:**
-    - List of SageMath polyhedrons for the subpolyhedrons.
+    - List of SageMath polyhedrons for the subpolyhedrons
     """
     # create fiber polytope
     fiber_verts = []
@@ -409,7 +399,7 @@ def vb_1d_faces_and_dual(top, dual_top, fiber, dual_fiber):
     """ 
     **Description:**
     Computes the 1d vertically embedded faces of the fiber and the dual 
-    non vertically embedded 1d faces in the dual fiber.
+    non vertically embedded 1d faces in the dual fiber
     
     **Arguments:**
     - top: SageMath polyhedron object for the top
@@ -449,14 +439,14 @@ def vb_1d_faces_and_dual(top, dual_top, fiber, dual_fiber):
 def containing_faces(poly, points):
     """
     **Description:**
-    Determines on which 0d and 1d faces of a polyhedron a set of given points sits on.
+    Determines on which 0d and 1d faces of a polyhedron a set of given points sits on
     
     **Arguments:**
     - poly: SageMath polyhedron object
     - points: list of points
     
     **Returns:**
-    - A list polyhedron face objects.
+    - A list polyhedron face objects
     """
     faces = list()
     for face in poly.faces(0):
@@ -471,7 +461,7 @@ def containing_faces(poly, points):
 def are_neighboors(poly, point1, point2):
     """
     **Description:**
-    Determines whether two given points are neighbourse along an edge of the given polyhedron.
+    Determines whether two given points are neighbourse along an edge of the given polyhedron
     
     **Arguments:**
     - poly: SageMath polyhedron object
@@ -479,7 +469,7 @@ def are_neighboors(poly, point1, point2):
     - point2: second point
     
     **Returns:**
-    - 1 (0) if the points are (not) neighbours.
+    - 1 (0) if the points are (not) neighbours
     """
     if containing_faces(poly,[point1,point2]) != []:
         if len(Polyhedron(vertices = [point1,point2]).integral_points()) == 2:
@@ -493,14 +483,14 @@ def are_neighboors(poly, point1, point2):
 def dual_face_interior_pts(dual_poly, face):
     """ 
     **Description:**
-    Computes the interior points on the dual face of a given face.
+    Computes the interior points on the dual face of a given face
     
     **Arguments:**
     - dual_poly: SageMath polyhedron object for dual polyhedron 
     - face: SageMath polyhedron face object for the face of the fiber 
     
     **Returns:**
-    - List of interior points in the dual face in the dual fiber.
+    - List of interior points in the dual face in the dual fiber
     """
     ambient_dim = dual_poly.ambient_dim()
 
@@ -510,20 +500,16 @@ def dual_face_interior_pts(dual_poly, face):
             coords += [0] * (ambient_dim - len(coords))
         return vector(coords)
 
-    # define the list of points in the face
     face_points = [lift(p) for p in Polyhedron(face).integral_points()]
 
-    # get list of points on fiber and dual fiber
     dual_poly_points = [lift(p) for p in dual_poly.integral_points()]
 
-    # get points of dual face
     dual_face_points = [
         dp for dp in dual_poly_points
         if all(dp * fp == -1 for fp in face_points)
     ]
     dual_face = Polyhedron(dual_face_points)
 
-    # get list of interior points
     dual_face_interior_points = [p for p in dual_poly_points if dual_face.relative_interior_contains(p)]
 
     return dual_face_interior_points
@@ -532,13 +518,13 @@ def dual_face_interior_pts(dual_poly, face):
 def lstar(face):
     """ 
     **Description:**
-    Computes the number of lattice points in relative interior of a given face.
+    Computes the number of lattice points in relative interior of a given face
     
     **Arguments:**
     - face: SageMath polyhedron face object 
     
     **Returns:**
-    - Integer count for the number of interior lattice points.
+    - Integer count for the number of interior lattice points
     """ 
     F = face.as_polyhedron()
     pts = {tuple(p) for p in F.integral_points()}
@@ -554,18 +540,17 @@ def lstar(face):
 
 
 def minimizing_vertices(poly, point):
-    """Vertices of P on which <m,p> is minimal."""
-    """ 
+    """
     **Description:**
     Computes the vertices of a given polyhedron on which the inner product 
-    with a given point is minimal.
+    with a given point is minimal
     
     **Arguments:**
     - poly: SageMath polyhedron object
     - point: lattice point
     
     **Returns:**
-    - Set of minimal vertices. 
+    - Set of minimal vertices
     """ 
     verts = [v for v in poly.vertices_list()] 
     vals = [np.dot(np.array(v), np.array(point)) for v in verts]
@@ -577,7 +562,7 @@ def normal_cone_lstar(theta, dual_top, top):
     """ 
     **Description:**
     Computes the number of interior lattice points in the normal cone 
-    of a given face of the dual top.
+    of a given face of the dual top
     
     **Arguments:**
     - theta: SageMath polyhedron face object for the face of the dual top
@@ -585,7 +570,7 @@ def normal_cone_lstar(theta, dual_top, top):
     - top: SageMath polyhedron object for the top
     
     **Returns:**
-    - Integer count for the number of interior lattice points in the normal cone.
+    - Integer count for the number of interior lattice points in the normal cone
     """ 
     nu0 = [0, 0, 0, -1]
 
@@ -597,4 +582,5 @@ def normal_cone_lstar(theta, dual_top, top):
     for p in pts:
         if minimizing_vertices(dual_top, p) == theta_key:
             count += 1
+            
     return count
