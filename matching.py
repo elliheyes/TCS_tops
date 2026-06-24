@@ -1,7 +1,7 @@
 from sage.all import *
 from Kahler import kahler_condition
 from tops import vb_1d_faces_and_dual
-from lattices import N_lattice, rows_in_row_basis, basis_intersection, signature_from_basis
+from lattices import N_lattice, rows_in_row_basis, intersection_lattice_basis, signature_from_basis
 
 
 def check_pair(top_data_1, top_data_2):
@@ -22,10 +22,10 @@ def check_pair(top_data_1, top_data_2):
     N2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["N_embedding_basis_in_K3"]])
     T2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["T_embedding_basis_in_K3"]])
 
-    N1N2 = basis_intersection(N1, N2)
-    T1T2 = basis_intersection(T1, T2)
-    N1T2 = basis_intersection(N1, T2)
-    N2T1 = basis_intersection(N2, T1)
+    N1N2 = intersection_lattice_basis(N1, N2)
+    T1T2 = intersection_lattice_basis(T1, T2)
+    N1T2 = intersection_lattice_basis(N1, T2)
+    N2T1 = intersection_lattice_basis(N2, T1)
 
     s_N1N2 = signature_from_basis(N1N2)
     s_T1T2 = signature_from_basis(T1T2)

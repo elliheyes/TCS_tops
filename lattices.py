@@ -311,23 +311,27 @@ def N_lattice(fiber, dual_fiber, vb_1d_faces, return_basis=False):
     return matrix(inner_form_tor), basis_info
 
 
-def basis_intersection(A, B):
+def intersection_lattice_basis(MA, MB):
     """"
     **Description:**
-    Computes the intersection of two matrices A and B given by their basis matrices in the K3 lattice
+    Computes the intersection of two matrices A and B given by their basis matrices 
 
     **Arguments:**
-    - A: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 latticw 
-    - B: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 lattice 
+    - A: basis matrix of the first sublattice
+    - B: basis matrix of the second sublattice
 
     **Returns:**
     - A SageMath matrix for the basis matrix of the intersection of A and B
     """
-    V = VectorSpace(QQ, 22)
-    SA = V.subspace([vector(QQ, A.row(i)) for i in range(A.nrows())])
-    SB = V.subspace([vector(QQ, B.row(i)) for i in range(B.nrows())])
-    basis = SA.intersection(SB).basis()
-    return matrix(QQ, [list(v) for v in basis]) if basis else matrix(QQ, 0, 22)
+    MA = Matrix(ZZ, MA)
+    MB = Matrix(ZZ, MB)
+
+    RA = MA.row_module(ZZ)
+    RB = MB.row_module(ZZ)
+
+    RI = RA.intersection(RB)
+
+    return RI.basis_matrix()
 
 
 def rows_in_row_basis(A, X):
