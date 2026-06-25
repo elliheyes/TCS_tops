@@ -1,5 +1,6 @@
 from sage.all import *
 from lattices import rows_in_row_basis
+from sage.numerical.mip import MIPSolverException
 
 
 def divisor_image_in_N_basis(ray, basis_info):
@@ -82,55 +83,57 @@ def build_restriction_matrix(data, divisor_images_N):
     return R
 
 
-def kahler_intersection_polyhedron(KC_rays_N, intersection_basis_matrix):
-    """ 
-    **Description:**
-    Constructs polyhedron whose interior points encode solutions to the system of 
-    equations and inequalities described by the Kahler condition that the restricted 
-    Kahler cone in the intersection lattice is non-empty
-    
-    **Arguments:**
-    - KC_rays_N: Kahler cone rays expressed in the basis of N
-    - intersection_basis_matrix: basis matrix of N+ ∩ T- in N+
+def kahler_condition_lp(KC_rays_N, basis_transformation_matrix):
+    R = matrix(QQ, KC_rays_N)
+    C = matrix(QQ, basis_transformation_matrix)
 
-    **Returns:**
-    - SageMath Polyhedron object
-    """    
-    s = matrix(QQ, KC_rays_N).transpose().ncols()
-    l = intersection_basis_matrix.ncols()
+    n = R.ncols()
+    l = C.ncols()
 
-    if matrix(QQ, KC_rays_N).transpose().nrows() != intersection_basis_matrix.nrows():
-        raise ValueError("Kähler rays and intersection basis must live in the same N-space.")
+    if C.nrows() != n:
+        raise ValueError("Kahler rays and intersection basis must live in the same N-space.")
 
-    nvars = s + l + 1
-    eps_pos = s + l
+    rays = [list(R.row(i)) for i in range(R.nrows()) if vector(QQ, R.row(i)) != 0]
 
-    ieqs = []
+    if not rays:
+        return False
 
-    # a_i - eps >= 0 in the strict/interior test
-    for i in range(s):
-        row = [0]*nvars
-        row[i] = 1
-        row[eps_pos] = -1
-        ieqs.append([0] + row)
+    K = Polyhedron(
+        vertices=[[0] * n],
+        rays=rays,
+        base_ring=QQ,
+    )
 
-    # eps >= 1, i.e. -1 + eps >= 0
-    row = [0]*nvars
-    row[eps_pos] = 1
-    ieqs.append([-1] + row)
+    p = MixedIntegerLinearProgram(maximization=False)
 
-    # equalities A*a - C*y = 0
-    eqns = []
-    E = block_matrix(QQ, [[matrix(QQ, KC_rays_N).transpose(), -intersection_basis_matrix]])
-    for row in E.rows():
-        row = list(row)
-        row = row + [0]
-        eqns.append([0] + row)
+    y = p.new_variable(real=True, nonnegative=False)   # coordinates in the intersection lattice
+    eps = p.new_variable(real=True, nonnegative=True)
 
-    return Polyhedron(ieqs=ieqs, eqns=eqns, base_ring=QQ)
+    # eps >= 1
+    p.add_constraint(eps[0], min=1)
+
+    for h in K.Hrepresentation():
+        A = vector(QQ, h.A())
+
+        # h means: A*x >= 0, with x = C*y
+        expr = sum((A * C)[j] * y[j] for j in range(l))
+
+        if h.is_equation():
+            p.add_constraint(expr, min=0, max=0)
+        else:
+            # strict inequality replaced by expr >= eps
+            p.add_constraint(expr - eps[0], min=0)
+
+    p.set_objective(0)
+
+    try:
+        p.solve()
+        return True
+    except MIPSolverException:
+        return False
 
 
-def kahler_condition(top, dual_top, N_basis, intersection_basis_matrix):
+def kahler_condition(top, dual_top, N_basis, basis_transformation_matrix):
     """
     **Description:**
     Checks the Kahler condition that the restricted Kahler cone in the intersection lattice is non-empty
@@ -139,7 +142,7 @@ def kahler_condition(top, dual_top, N_basis, intersection_basis_matrix):
     - top: SageMath polyhedron object for the top
     - dual_top: SageMath polyhedron object for the dual top
     - N_basis: dictionary containing data about the N lattice 
-    - intersection_basis_matrix: basis matrix of N+ ∩ T- in N+
+    - basis_transformation_matrix: basis matrix of N+ ∩ T- in N+
 
     **Returns:**
     - 1 if the Kahler condition is satisfied, 0 otherwise
@@ -175,14 +178,8 @@ def kahler_condition(top, dual_top, N_basis, intersection_basis_matrix):
     # define the restriction matrix/map from ambient toric divisor classes to N-basis coordinates
     R_X_to_N = build_restriction_matrix(data_X, divisor_images_N)
 
-    # restrict Kahler cone rays to N basis 
+    # restrict Kahler cone rays to N1 basis 
     KC_rays_X = [vector(QQ, r) for r in KC_X.rays()]
     KC_rays_N = [vector(QQ, R_X_to_N * vector(QQ, r)) for r in KC_rays_X]
 
-    # get the polyhedron encoding the Kahler condition in the intersection lattice
-    P = kahler_intersection_polyhedron(KC_rays_N, intersection_basis_matrix)
-
-    if not P.is_empty():
-        return True
-    else:
-        return False
+    return kahler_condition_lp(KC_rays_N, basis_transformation_matrix)
