@@ -131,21 +131,21 @@ def kahler_condition_lp(KC_rays_N, basis_transformation_matrix):
         return True
     except MIPSolverException:
         return False
+    
 
-
-def kahler_condition(top, dual_top, N_basis, basis_transformation_matrix):
+def restricted_kahler_cone(top, dual_top, N_basis):
     """
     **Description:**
-    Checks the Kahler condition that the restricted Kahler cone in the intersection lattice is non-empty
+    Computes the rays of building block threedold Kahler cone restricted to the K3 surface
+    and written in terms of the N basis 
     
     **Arguments:**
     - top: SageMath polyhedron object for the top
     - dual_top: SageMath polyhedron object for the dual top
     - N_basis: dictionary containing data about the N lattice 
-    - basis_transformation_matrix: basis matrix of N+ ∩ T- in N+
 
     **Returns:**
-    - 1 if the Kahler condition is satisfied, 0 otherwise
+    - List of Kahler cone rays in N basis
     """
 
     # define the smooth ambient toric fourfold associated to the fiber by refining the normal fan
@@ -181,5 +181,25 @@ def kahler_condition(top, dual_top, N_basis, basis_transformation_matrix):
     # restrict Kahler cone rays to N1 basis 
     KC_rays_X = [vector(QQ, r) for r in KC_X.rays()]
     KC_rays_N = [vector(QQ, R_X_to_N * vector(QQ, r)) for r in KC_rays_X]
+
+    return KC_rays_N
+
+
+def kahler_condition(top, dual_top, N_basis, basis_transformation_matrix):
+    """
+    **Description:**
+    Checks the Kahler condition that the restricted Kahler cone in the intersection lattice is non-empty
+    
+    **Arguments:**
+    - top: SageMath polyhedron object for the top
+    - dual_top: SageMath polyhedron object for the dual top
+    - N_basis: dictionary containing data about the N lattice 
+    - basis_transformation_matrix: basis matrix of N+ ∩ T- in N+
+
+    **Returns:**
+    - 1 if the Kahler condition is satisfied, 0 otherwise
+    """
+
+    KC_rays_N = restricted_kahler_cone(top, dual_top, N_basis)
 
     return kahler_condition_lp(KC_rays_N, basis_transformation_matrix)
