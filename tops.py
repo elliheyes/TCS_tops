@@ -3,7 +3,7 @@ import numpy as np
 from sage.all import *
 from functools import partial
 from itertools import combinations
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed, wait, FIRST_COMPLETED
 from sage.geometry.polyhedron.ppl_lattice_polytope import LatticePolytope_PPL
 
 
@@ -215,10 +215,10 @@ def is_projecting(top, fiber):
     return all(pts in fiber_points for pts in proj_verts)
     
 
-def minimal_tops(fiber):
+def unique_minimal_tops(fiber):
     """
     **Description:**
-    Constructs all minimal tops using polytope lattice automorphisms
+    Constructs all unique minimal tops using polytope lattice automorphisms
     
     **Arguments:**
     - fiber: SageMath polyhedron object for the fiber
@@ -243,10 +243,10 @@ def minimal_tops(fiber):
     return all_min_tops
 
 
-def maximal_tops(fiber):
+def unique_maximal_tops(fiber):
     """
     **Description:**
-    Constructs all maximal tops from the list of minimal tops
+    Constructs all unique maximal tops from the list of unique minimal tops
     
     **Arguments:**
     - fiber: SageMath polyhedron object for the fiber
@@ -254,7 +254,7 @@ def maximal_tops(fiber):
     **Returns:**
     - List of SageMath polyhedron objects for the maximal tops
     """
-    min_tops = minimal_tops(fiber.polar())    
+    min_tops = unique_minimal_tops(fiber.polar())    
 
     all_max_tops = []
     for top in min_tops:
@@ -300,99 +300,242 @@ def build_and_check_sub_top(elem, fiber_points):
     return None
 
 
-def all_sub_tops(max_top):
+# def all_sub_tops(max_top):
+#     """
+#     **Description:**
+#     Constructs all subpolyhedron tops by scanning over all heights
+    
+#     **Arguments:**
+#     - max_top: SageMath polyhedron object for the maximal top
+    
+#     **Returns:**
+#     - List of SageMath polyhedrons for the subpolyhedrons
+#     """
+#     # create fiber polytope
+#     fiber_verts = []
+#     for vertex in max_top.vertices():
+#         proj_vert = [vertex[0],vertex[1],vertex[2]]
+#         fiber_verts.append(proj_vert)
+#     fiber = Polyhedron(fiber_verts)
+#     fiber_points = fiber.integral_points()
+
+#     # work out heights
+#     heights= []
+#     for pt in fiber_points:
+#         for i in range(1000): # arbitrary large number for max height
+#             if not max_top.contains([pt[0],pt[1],pt[2],i]):
+#                 heights.append([pt,i-1])
+#                 break          
+
+#     pureheights = [elem[1] for elem in heights]
+    
+#     # scan over subpolytopes and check if they are tops
+#     scan_space = itertools.product(*[list(range(j+1)) for j in pureheights])
+#     sub_tops = []
+
+#     for elem in scan_space:
+#         result = build_and_check_sub_top(elem, fiber_points=fiber_points)
+#         if result is not None:
+#             sub_tops.append(result)
+            
+#     return sub_tops 
+
+
+def all_sub_tops(max_top, workers=None, batch_size=256):
     """
     **Description:**
     Constructs all subpolyhedron tops by scanning over all heights
     
     **Arguments:**
     - max_top: SageMath polyhedron object for the maximal top
+    - workers: number of worker processes for parallel processing (default: None, which uses all available CPUs)
+    - batch_size: number of height tuples to process in each batch (default: 256)
     
     **Returns:**
     - List of SageMath polyhedrons for the subpolyhedrons
     """
-    # create fiber polytope
-    fiber_verts = []
-    for vertex in max_top.vertices():
-        proj_vert = [vertex[0],vertex[1],vertex[2]]
-        fiber_verts.append(proj_vert)
-    fiber = Polyhedron(fiber_verts)
+    if workers is None:
+        cpu_count = getattr(os, "process_cpu_count", os.cpu_count)
+        workers = cpu_count() or 1
+        if hasattr(os, "sched_getaffinity"):
+            workers = min(workers, len(os.sched_getaffinity(0)))
+    if workers < 1 or batch_size < 1:
+        raise ValueError("workers and batch_size must be positive integers")
+
+    fiber = Polyhedron([list(vertex)[:3] for vertex in max_top.vertices()])
     fiber_points = fiber.integral_points()
 
-    # work out heights
-    heights= []
+    # A vertex height bounds every point's height, avoiding an arbitrary cutoff.
+    upper_height = int(floor(max(vertex[3] for vertex in max_top.vertices())))
+    pureheights = []
     for pt in fiber_points:
-        for i in range(1000): # arbitrary large number for max height
-            if not max_top.contains([pt[0],pt[1],pt[2],i]):
-                heights.append([pt,i-1])
-                break          
+        for height in range(upper_height + 2):
+            if not max_top.contains(list(pt) + [height]):
+                pureheights.append(height - 1)
+                break
 
-    pureheights = [elem[1] for elem in heights]
-    
-    # scan over subpolytopes and check if they are tops
-    scan_space = itertools.product(*[list(range(j+1)) for j in pureheights])
-    sub_tops = []
+    scan_size = 1
+    for height in pureheights:
+        scan_size *= height + 1
+    scan_space = itertools.product(*(range(height + 1) for height in pureheights))
+    check_sub_top = partial(build_and_check_sub_top, fiber_points=fiber_points)
+    sub_tops = set()
 
-    for elem in scan_space:
-        result = build_and_check_sub_top(elem, fiber_points=fiber_points)
-        if result is not None:
-            sub_tops.append(result)
-            
-    return sub_tops
+    with ProcessPoolExecutor(max_workers=workers) as executor:
+        pending = set()
+        exhausted = False
+        while pending or not exhausted:
+            while not exhausted and len(pending) < 2 * workers:
+                batch = tuple(itertools.islice(scan_space, batch_size))
+                if not batch:
+                    exhausted = True
+                    break
+                pending.add(executor.submit(list, map(check_sub_top, batch)))
+            if pending:
+                completed, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for future in completed:
+                    results = future.result()
+                    sub_tops.update(top for top in results if top is not None)
+
+    return Set(sub_tops)
 
 
-def subtops_for_one_max_top(args):
+def fibre_automorphism_matrices(fiber):
     """
     **Description:**
-    Constructs all subpolyhedrons for a given maximal top.
-    
+    Computes the matrix representations of the automorphism group of a given 3d fibre polyhedron.
+        
     **Arguments:**
-    - args: arguments
-    
+    - poly: SageMath polyhedron object of the 3d fibre
+        
     **Returns:**
-    - List of SageMath polyhedrons for the subpolyhedrons.
-    """
-    max_top, = args
-    sub_tops = all_sub_tops(max_top) 
-    return max_top, sub_tops 
+    - List of 3x3 matrices representing the automorphism group of the fibre
+    """ 
+    P = LatticePolytope_PPL(fiber.vertices_list())
+    G = P.lattice_automorphism_group(P.integral_points())
+    points = [vector(ZZ, p) for p in P.integral_points()]
+
+    # find three linearly independent points
+    basis_found = False
+    for i in range(len(points)):
+        for j in range(i + 1, len(points)):
+            for k in range(j + 1, len(points)):
+
+                B = matrix(ZZ, [
+                    points[i],
+                    points[j],
+                    points[k]
+                ])
+
+                if B.det() != 0:
+                    basis_found = True
+                    break
+
+            if basis_found:
+                break
+
+        if basis_found:
+            break
+
+    if not basis_found:
+        raise ValueError("Could not find three linearly independent fibre points.")
+
+    matrices_set = set() # use a set to remove repeated matrices
+    for g in G:
+
+        # iages of the three basis points
+        B_image = matrix(ZZ, [
+            vector(ZZ, g(points[i])),
+            vector(ZZ, g(points[j])),
+            vector(ZZ, g(points[k]))
+        ])
+
+        # recover A from B A^T = B_image
+        A = (B.inverse() * B_image).transpose()
+
+        # check A is an integral unimodular matrix
+        if not all(x in ZZ for x in A.list()):
+            continue
+
+        if abs(A.det()) != 1:
+            continue
+
+        # verify that A agrees with g on all integral points
+        if not all(A * p == vector(ZZ, g(p)) for p in points):
+            continue
+
+        matrices_set.add(tuple(A.list()))
+
+    matrices = [matrix(ZZ, 3, 3, A_tuple) for A_tuple in matrices_set]
+    return matrices
 
 
-def all_tops_over(fiber, outer_workers=25):
+def tops_equivalent(top1, top2, G_matrices):
     """
     **Description:**
-    Constructs all tops without redundancies for a given K3 3d reflexive polytope using multiprocessing.
+    Check whether two 4D tops are equivalent under action of the lattice
+    automorphism group G of the common 3d fibre.
+
+    The automorphism acts on the first three coordinates (x,y,z)
+    and leaves the fourth coordinate (height) unchanged.
+        
+    **Arguments:**
+    - top1: SageMath polyhedron object of the first top
+    - top2: SageMath polyhedron object of the second top
+    - G_matrices: List of 3x3 matrices representing the automorphism group of the fibre
+        
+    **Returns:**
+    - True if the two tops are equivalent, False otherwise
+    """ 
+    V_top1 = set(tuple(v) for v in top1.vertices())
+    V_top2 = set(tuple(v) for v in top2.vertices())
+
+    # Necessary condition
+    if len(V_top1) != len(V_top2):
+        return False
+
+    for A in G_matrices:
+        image = set()
+        for v in V_top1:
+            x = vector(ZZ, v[:3])
+            h = v[3]
+            image.add(tuple(A * x) + (h,))
+
+        if image == V_top2:
+            return True
+
+    return False
+
+
+def all_unique_tops_over(fiber, inner_workers=None):
+    """
+    **Description:**
+    Constructs all tops without redundancies for a given K3 3d reflexive polytope.
     
     **Arguments:**
     - fiber: SageMath polyhedron object for the fiber
-    - outer_workers: number of worker processes for the outer loop over maximal tops
+    - inner_workers: number of worker processes for parallel processing (default: None, which uses all available CPUs)
     
     **Returns:**
     - List of SageMath polyhedrons for the tops.
     """
-    max_tops = maximal_tops(fiber)
+    max_tops = unique_maximal_tops(fiber)
     tops_over = []
+    for max_top in max_tops:
+        sub_tops = all_sub_tops(max_top, workers=inner_workers)
+        tops_over.append(max_top)
+        tops_over.extend(sub_tops)
 
-    with ProcessPoolExecutor(max_workers=outer_workers) as ex:
-        futures = [ex.submit(subtops_for_one_max_top, (mt,)) for mt in max_tops]
+    all_tops = Set(tops_over)
 
-        for fut in as_completed(futures):
-            max_top, sub_tops = fut.result()
-            tops_over.append(max_top)
-            tops_over.extend(sub_tops)
+    Aut_F = fibre_automorphism_matrices(fiber)
 
-    unique_tops, unique_top_NFs = [], []
-    for top in tops_over:
-        top1_NF = top.normal_form()
-        new = True 
-        for top2_NF in unique_top_NFs:
-            if top1_NF == top2_NF:
-                new = False
-                break
-        if new:
-            unique_tops.append(top)
-            unique_top_NFs.append(top1_NF)
+    unique_tops = []
+    for top1 in all_tops:
+        if not any(tops_equivalent(top1, top2, Aut_F) for top2 in unique_tops):
+            unique_tops.append(top1)
 
-    return Set(unique_tops)  
+    return Set(unique_tops) 
 
 
 def vb_1d_faces_and_dual(top, dual_top, fiber, dual_fiber):
