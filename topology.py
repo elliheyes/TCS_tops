@@ -1,5 +1,5 @@
 from sage.all import *
-from lattices import basis_intersection
+from lattices import intersection_lattice_basis
 
 
 def compute_betti_numbers(top_data_1, top_data_2):
@@ -17,9 +17,9 @@ def compute_betti_numbers(top_data_1, top_data_2):
     N2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["N_embedding_basis_in_K3"]])
     T2 = matrix(QQ, [[QQ(x) for x in row] for row in top_data_2["T_embedding_basis_in_K3"]])
 
-    N1N2 = basis_intersection(N1, N2)
-    N1T2 = basis_intersection(N1, T2)
-    N2T1 = basis_intersection(N2, T1)
+    N1N2 = intersection_lattice_basis(N1, N2)
+    N1T2 = intersection_lattice_basis(N1, T2)
+    N2T1 = intersection_lattice_basis(N2, T1)
 
     rank_N1N2 = N1N2.nrows()
     rank_N1T2 = N1T2.nrows()

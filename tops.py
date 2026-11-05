@@ -170,9 +170,8 @@ def dual_top_and_fiber(top):
     - SageMath polyhedron object for the dual fiber
     """
     top_points = [[int(i) for i in point] for point in top.vertices()]
-
+    
     poly = Polyhedron([[0,0,0,-1]]+ top_points)
-
     dual = poly.polar()
 
     dual_top_points = []
@@ -294,51 +293,11 @@ def build_and_check_sub_top(elem, fiber_points):
     sub_top = Polyhedron(sub_top_verts)
     poly = Polyhedron([[0, 0, 0, -1]] + sub_top_verts)
 
-    if is_projecting(sub_top, fiber) and poly.is_reflexive():
+    if poly.is_reflexive():
         return sub_top
     
     return None
 
-
-# def all_sub_tops(max_top):
-#     """
-#     **Description:**
-#     Constructs all subpolyhedron tops by scanning over all heights
-    
-#     **Arguments:**
-#     - max_top: SageMath polyhedron object for the maximal top
-    
-#     **Returns:**
-#     - List of SageMath polyhedrons for the subpolyhedrons
-#     """
-#     # create fiber polytope
-#     fiber_verts = []
-#     for vertex in max_top.vertices():
-#         proj_vert = [vertex[0],vertex[1],vertex[2]]
-#         fiber_verts.append(proj_vert)
-#     fiber = Polyhedron(fiber_verts)
-#     fiber_points = fiber.integral_points()
-
-#     # work out heights
-#     heights= []
-#     for pt in fiber_points:
-#         for i in range(1000): # arbitrary large number for max height
-#             if not max_top.contains([pt[0],pt[1],pt[2],i]):
-#                 heights.append([pt,i-1])
-#                 break          
-
-#     pureheights = [elem[1] for elem in heights]
-    
-#     # scan over subpolytopes and check if they are tops
-#     scan_space = itertools.product(*[list(range(j+1)) for j in pureheights])
-#     sub_tops = []
-
-#     for elem in scan_space:
-#         result = build_and_check_sub_top(elem, fiber_points=fiber_points)
-#         if result is not None:
-#             sub_tops.append(result)
-            
-#     return sub_tops 
 
 
 def all_sub_tops(max_top, workers=None, batch_size=256):
@@ -365,7 +324,6 @@ def all_sub_tops(max_top, workers=None, batch_size=256):
     fiber = Polyhedron([list(vertex)[:3] for vertex in max_top.vertices()])
     fiber_points = fiber.integral_points()
 
-    # A vertex height bounds every point's height, avoiding an arbitrary cutoff.
     upper_height = int(floor(max(vertex[3] for vertex in max_top.vertices())))
     pureheights = []
     for pt in fiber_points:
@@ -420,30 +378,21 @@ def fibre_automorphism_matrices(fiber):
     for i in range(len(points)):
         for j in range(i + 1, len(points)):
             for k in range(j + 1, len(points)):
-
-                B = matrix(ZZ, [
-                    points[i],
-                    points[j],
-                    points[k]
-                ])
-
+                B = matrix(ZZ, [points[i],points[j],points[k]])
                 if B.det() != 0:
                     basis_found = True
                     break
-
             if basis_found:
                 break
-
         if basis_found:
             break
-
     if not basis_found:
         raise ValueError("Could not find three linearly independent fibre points.")
 
     matrices_set = set() # use a set to remove repeated matrices
     for g in G:
 
-        # iages of the three basis points
+        # images of the three linearly independent points 
         B_image = matrix(ZZ, [
             vector(ZZ, g(points[i])),
             vector(ZZ, g(points[j])),
@@ -490,7 +439,6 @@ def tops_equivalent(top1, top2, G_matrices):
     V_top1 = set(tuple(v) for v in top1.vertices())
     V_top2 = set(tuple(v) for v in top2.vertices())
 
-    # Necessary condition
     if len(V_top1) != len(V_top2):
         return False
 
@@ -554,7 +502,6 @@ def vb_1d_faces_and_dual(top, dual_top, fiber, dual_fiber):
     - List of SageMath polyhedron faces for the vertically embedded 1d faces of the fiber
     - List of SageMath polyhedron faces for the dual 1d faces in the dual fiber
     """ 
-
     # check whether 1d face lies inside a 3d cone in the normal fan
     NF = NormalFan(dual_top)
     vb_1d_faces = []
