@@ -10,8 +10,8 @@ def pic_tor_lattice(fiber, dual_fiber):
     Computes the Picard toric lattice of the K3 fiber
     
     **Arguments:**
-    - fiber: SageMath polyhedron object for the fiber
-    - dual_fiber: SageMath polyhedron object for the dual fiber
+    - fiber: 3d fiber polytope
+    - dual_fiber: 4d dual fiber polytope
 
     **Returns:**
     - Intersection form matrix of the Picard toric lattice
@@ -79,8 +79,8 @@ def pic_lattice(fiber, dual_fiber):
     Computes the full Picard lattice of the K3 fiber
     
     **Arguments:**
-    - fiber: SageMath polyhedron object for the fiber
-    - dual_fiber: SageMath polyhedron object for the dual fiber
+    - fiber: 3d fiber polytope
+    - dual_fiber: 4d dual fiber polytope
     
     **Returns:**
     - Intersection form matrix of the full Picard lattice
@@ -162,14 +162,15 @@ def N_lattice(fiber, dual_fiber, vb_1d_faces, return_basis=False):
     Computes the Gram matrix of the N lattice of the K3 fiber
     
     **Arguments:**
-    - fiber: SageMath polyhedron object for the fiber
-    - dual_fiber: SageMath polyhedron object for the dual fiber
+    - fiber: 3d fiber polytope
+    - dual_fiber: 4d dual fiber polytope
     - vb_1d_faces: List of vertically embedded 1d faces of the fiber
-    - return_basis: Boolean whether to return also the basis of the N lattice.
-      If true, also returns a dictionary describing:
-      - rel_pts_mult: the ordered list of prime divisors used for ZZ^num_divs
+    - return_basis: Boolean whether to return also the dictionary describing the 
+      basis of the N lattice:
+      - rel_pts_mult: the ordered list of prime divisors 
       - toric_divisors_lin_rel: the lifted basis vectors in ZZ^num_divs
-      - basis_expansions: sparse matrix expressing the basis of N in terms of the divisors in rel_pts_mult
+      - basis_expansions: sparse matrix expressing the basis of N in terms of the
+        divisors in rel_pts_mult
       - linear_relations: the linear relations used to quotient ZZ^num_divs
     
     **Returns:**
@@ -321,16 +322,13 @@ def intersection_lattice_basis(MA, MB):
     - B: basis matrix of the second sublattice
 
     **Returns:**
-    - A SageMath matrix for the basis matrix of the intersection of A and B
+    - Basis matrix of the intersection of A and B
     """
     MA = Matrix(ZZ, MA)
     MB = Matrix(ZZ, MB)
-
     RA = MA.row_module(ZZ)
     RB = MB.row_module(ZZ)
-
     RI = RA.intersection(RB)
-
     return RI.basis_matrix()
 
 
@@ -345,7 +343,7 @@ def rows_in_row_basis(A, X):
     - X: SageMath matrix over the rational numbers describing the basis of a sublattice of the K3 lattice 
 
     **Returns:**
-    - C: SageMath matrix where the rows give the coefficients for expressing the rows of X in terms of the rows of A
+    - Matrix where the rows give the coefficients for expressing the rows of X in terms of the rows of A
     """
     A = matrix(QQ, A)
     X = matrix(QQ, X)
@@ -363,7 +361,7 @@ def rows_in_row_basis(A, X):
     
     return C
 
-
+# Define the standard Gram matrix for the K3 lattice as a block diagonal matrix
 negE8 = matrix(
     QQ,
     [
@@ -387,11 +385,13 @@ def signature_from_basis(B, tol=1e-8):
     Computes the signature of a sublattice of K3 defined by the basis matrix
 
     **Arguments:**
-    - B: SageMath matrix over the rational numbers, representing the basis matrix of a sublattice of K3
-    - tol: a small positive number used to determine if an eigenvalue is considered zero
+    - B: matrix over the rational numbers, representing the basis matrix of a 
+      sublattice of K3
+    - tol: a small positive number used to determine if an eigenvalue is considered 
+      zero
 
     **Returns:**
-    - A tuple (n_pos, n_zero, n_neg) where:
+    - Tuple (n_pos, n_zero, n_neg) where:
         - n_pos: the number of positive eigenvalues of the Gram matrix of the sublattice
         - n_zero: the number of eigenvalues that are considered zero
         - n_neg: the number of negative eigenvalues of the Gram matrix of the sublattice

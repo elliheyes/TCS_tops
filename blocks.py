@@ -1,12 +1,12 @@
 import json
-import pickle
 import numpy as np
 import pandas as pd
 from sage.all import *
 from functools import partial
 from concurrent.futures import ProcessPoolExecutor
 from lattices import pic_tor_lattice, pic_lattice, N_lattice
-from tops import lstar, normal_cone_lstar, dual_top_and_fiber, vb_1d_faces_and_dual
+from tops import lstar, normal_cone_lstar, dual_top_and_fiber, \
+    vb_1d_faces_and_dual
 
 
 def h11_building_block(top, dual_top):
@@ -15,22 +15,18 @@ def h11_building_block(top, dual_top):
     Computes h^{1,1} of the building block
     
     **Arguments:**
-    - top: SageMath polyhedron object for the top
-    - dual_top: SageMath polyhedron object for the dual top
+    - top: 4d top polytope
+    - dual_top: 4d dual top polytope
     
     **Returns:**
     - Integer h11 value
     """ 
     h = -4
-
     h += len(dual_top.faces(3))
-
     for theta in dual_top.faces(2):
         h += normal_cone_lstar(theta, dual_top, top)
-
     for theta in dual_top.faces(1):
         h += (lstar(theta) + 1) * normal_cone_lstar(theta, dual_top, top)
-
     return h
 
 
@@ -40,21 +36,18 @@ def h12_building_block(top, dual_top, dual_fiber):
     Computes h^{1,2} of the building block
     
     **Arguments:**
-    - top: SageMath polyhedron object for the top
-    - dual_top: SageMath polyhedron object for the dual top
-    - dual_fiber: SageMath polyhedron object for the dual fiber
+    - top: 4d top polytope
+    - dual_top: 4d dual top polytope
+    - dual_fiber: 4d dual fiber polytope
     
     **Returns:**
     - Integer h12 value
     """ 
     h = len(dual_top.integral_points()) - len(dual_fiber.integral_points())
-
     for theta in dual_top.faces(2):
         h += lstar(theta) * normal_cone_lstar(theta, dual_top, top)
-
     for theta in dual_top.faces(3):
         h -= lstar(theta)
-
     return h
 
 
@@ -64,30 +57,19 @@ def build_block_data(top, fiber):
     Computes the data associated to the building block 
 
     **Arguments:**
-    - top: SageMath polyhedron object for the top
-    - fiber: SageMath polyhedron object for the fiber
+    - top: 4d top polytope
+    - fiber: 3d fiber polytope
 
     **Returns:**
-    Dictionary with the following keys and values:
-        - Top polyhedron vertices list 
-        - Dual top polyhedron vertices list
-        - Fiber polyhedron vertices list
-        - Dual fiber polyhedron vertices list
-        - Intersection form matrix of the Picard toric lattice
-        - Intersection form matrix of the full Picard lattice
-        - Intersection form matrix of the N lattice
-        - Integer h11 of the building block
-        - Integer h12 of the building block
-        - Integer rank of the K lattice
+    Dictionary the block data
     """
     poly = Polyhedron([[0,0,0,-1]]+[[int(j) for j in vert] for vert in top.vertices()])
     dual_top, dual_fiber = dual_top_and_fiber(top)
 
-    vb_1d_faces, _ = vb_1d_faces_and_dual(top, dual_top, fiber, dual_fiber)
-
     pic_tor_lat = np.array(pic_tor_lattice(fiber, dual_fiber))
     pic_lat = np.array(pic_lattice(fiber, dual_fiber))
 
+    vb_1d_faces, _ = vb_1d_faces_and_dual(top, dual_top, fiber, dual_fiber)
     N_lat = np.array(N_lattice(fiber, dual_fiber, vb_1d_faces))
     rank_N = len(N_lat)
 
@@ -119,24 +101,15 @@ def build_block_data(top, fiber):
 def all_block_data(tops_df, workers=None):
     """
     **Description:**
-    Computes the building block data for all tops in the provided DataFrame.  
+    Computes the building block data for all tops in the provided DataFrame  
 
     **Arguments:**
-    - tops_df: A pandas DataFrame containing the tops data
-    - workers: number of worker processes for parallel processing (default: None, which uses all available CPUs)
+    - tops_df: pandas DataFrame containing the tops data
+    - workers: number of worker processes for parallel processing 
+      (default: None, which uses all available CPUs)
 
     **Returns:**
-    Pandas DataFrame with the following columns:
-        - Top polyhedron vertices list 
-        - Dual top polyhedron vertices list
-        - Fiber polyhedron vertices list
-        - Dual fiber polyhedron vertices list
-        - Intersection form matrix of the Picard toric lattice
-        - Intersection form matrix of the full Picard lattice
-        - Intersection form matrix of the N lattice
-        - Integer h11 of the building block
-        - Integer h12 of the building block
-        - Integer rank of the K lattice
+    Pandas DataFrame with block data
     """
     fiber = tops_df["fiber polyhedron"][0]
     
@@ -172,25 +145,27 @@ def all_block_data(tops_df, workers=None):
         "N lattices": N_lattices,
         "rank Ks": rank_Ks
     })
-
     return tops_data_df
 
 
 def combine_data(fiber_index, block_dir, lattice_dir, embedding_dir):
     """
     **Description:**
-    Loads the building block data and primitive embeddings data and concatenates them into a single pandas DataFrame.
+    Loads the building block data and primitive embeddings data and 
+    concatenates them into a single pandas DataFrame
 
     **Arguments:**
-    - fiber_index: An integer representing the index of the fiber data to load
-    - block_dir: A pathlib.Path object representing the directory containing the building block data
-    - lattice_dir: A pathlib.Path object representing the directory containing the unique N lattices data
-    - embedding_dir: A pathlib.Path object representing the directory containing the unique N lattice embeddings data
+    - fiber_index: integer representing the index of the fiber data to load
+    - block_dir: path representing the directory containing the building block 
+      data
+    - lattice_dir: path representing the directory containing the unique N 
+      lattices data
+    - embedding_dir: path representing the directory containing the unique N 
+      lattice embeddings data
 
     **Returns:**
-    - A pandas DataFrame containing the concatenated data
+    - Pandas DataFrame containing the concatenated data
     """
-
     blocks = pd.read_pickle(block_dir / f"block_data_fiber_index_{fiber_index}.pkl")
     with (lattice_dir / f"unique_N_lattices_{fiber_index}.json").open() as f:
         unique_lattices = json.load(f)
@@ -203,7 +178,7 @@ def combine_data(fiber_index, block_dir, lattice_dir, embedding_dir):
         j = record["local_index"]
         by_local_index[j] = record
 
-    # Decode each embedding once, since several tops can share an N lattice.
+    # decode each embedding once, since several tops can share an N lattice
     decoded = {}
     for j, N in enumerate(unique_lattices, start=1):
         record = by_local_index[j]  
