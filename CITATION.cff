@@ -1,0 +1,42 @@
+# Citation metadata for this repository (https://citation-file-format.github.io).
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the paper given under preferred-citation."
+type: software
+title: "TCS_tops: projecting tops, K3-fibred building blocks and twisted connected sum G2 manifolds"
+abstract: >-
+  Code and data accompanying the paper "Classification of projecting tops with applications
+  for G2 manifolds". It classifies four-dimensional projecting tops, computes the Hodge numbers
+  and polarising lattices of the building blocks they define, embeds those lattices in the K3
+  lattice, and searches for pairs of building blocks that can be glued into twisted connected
+  sum G2 manifolds.
+authors:
+  - family-names: Braun
+    given-names: Andreas P.
+    affiliation: Durham University
+  - family-names: Heyes
+    given-names: Elli
+    affiliation: California Institute of Technology
+  - family-names: Larfors
+    given-names: Magdalena
+    affiliation: Uppsala University
+repository-code: "https://github.com/elliheyes/TCS_tops"
+keywords:
+  - G2 manifolds
+  - twisted connected sum
+  - projecting tops
+  - toric geometry
+  - K3 surfaces
+  - lattice embeddings
+preferred-citation:
+  type: article
+  title: "Classification of projecting tops with applications for G2 manifolds"
+  authors:
+    - family-names: Braun
+      given-names: Andreas P.
+      affiliation: Durham University
+    - family-names: Heyes
+      given-names: Elli
+      affiliation: California Institute of Technology
+    - family-names: Larfors
+      given-names: Magdalena
+      affiliation: Uppsala University

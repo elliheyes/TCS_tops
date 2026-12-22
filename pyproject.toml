@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcs-tops"
+# Placeholder: no version has been released. Change it when you make a release.
+version = "0.1.0"
+description = "Projecting tops, K3-fibred building blocks and twisted connected sum G2 manifolds: companion code to 'Classification of projecting tops with applications for G2 manifolds'."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+    { name = "Andreas P. Braun" },
+    { name = "Elli Heyes" },
+    { name = "Magdalena Larfors" },
+]
+keywords = [
+    "G2 manifolds",
+    "twisted connected sum",
+    "projecting tops",
+    "toric geometry",
+    "K3 surfaces",
+    "lattice embeddings",
+    "SageMath",
+]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+# SageMath (tested: 10.7 from conda-forge) is a hard requirement but cannot be
+# installed reliably with pip, so it is not listed here: install it with conda
+# first (see environment.yml and docs/installation.md). Sage also provides
+# pplpy, which matching.py imports as `ppl`.
+#
+# numpy>=2 is needed to unpickle the shipped data files, which were written with
+# numpy 2.x. Tested with numpy 2.3.4 and pandas 2.3.3.
+dependencies = [
+    "numpy>=2",
+    "pandas>=2",
+]
+
+[project.optional-dependencies]
+# Plotting and Jupyter support for the notebooks (tested: matplotlib 3.10.7, ipykernel 6.31.0).
+notebooks = ["matplotlib", "ipykernel"]
+test = ["pytest"]
+dev = ["tcs-tops[notebooks,test]", "build"]
+
+[project.urls]
+Repository = "https://github.com/elliheyes/TCS_tops"
+
+[tool.setuptools]
+# The modules import each other by their bare names (e.g. `from tops import ...`),
+# so they are installed as top-level modules rather than as a package. This keeps
+# every existing import, in the modules and in the notebooks, working unchanged.
+package-dir = { "" = "src" }
+py-modules = ["tops", "lattices", "blocks", "topology", "matching"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# lets `pytest` run from a fresh clone without installing the package first
+pythonpath = ["src"]
+markers = [
+    "slow: recomputes part of the pipeline (about 30 s in total; deselect with -m \"not slow\")",
+]
+filterwarnings = [
+    # Sage emits many DeprecationWarnings on `from sage.all import *`
+    "ignore::DeprecationWarning",
+    # raised inside Sage's conversion of Sage matrices to NumPy (see docs/known_issues.md)
+    "ignore:the matrix subclass is not the recommended way:PendingDeprecationWarning",
+]

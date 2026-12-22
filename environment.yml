@@ -1,0 +1,21 @@
+# Conda environment for the Python part of TCS_tops.
+#
+#   conda env create -f environment.yml
+#   conda activate tcs-tops
+#   pip install -e .
+#
+# Python and SageMath are pinned to the versions the code was developed and
+# tested with. The other packages are left to the solver; the versions tested
+# were numpy 2.3.4, pandas 2.3.3, matplotlib 3.10.7, ipykernel 6.31.0.
+# The Julia part (primitive embeddings) has its own environment in src/julia/.
+name: tcs-tops
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - sage=10.7
+  - numpy
+  - pandas
+  - matplotlib-base
+  - ipykernel
+  - pip

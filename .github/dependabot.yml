@@ -1,0 +1,8 @@
+# Keeps the GitHub Actions used in .github/workflows up to date.
+# Python and Julia dependencies are pinned for reproducibility and are not updated automatically.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

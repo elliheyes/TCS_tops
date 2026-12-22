@@ -1,0 +1,43 @@
+# Note: .gitignore does not untrack files that are already in the repository.
+# The tracked __pycache__/ and .DS_Store files predate this file; see
+# docs/known_issues.md for the command to untrack them.
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Packaging and build artifacts
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Sage temporary files
+*.sage.py
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.tmp
+*.log
