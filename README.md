@@ -2,7 +2,7 @@
 
 > **Classification of projecting tops with applications for $G_2$ manifolds**<br>
 > Andreas P. Braun, Elli Heyes, Magdalena Larfors<br>
-> [arXiv:XXXX.XXXXX](https://arxiv.org/abs/XXXX.XXXXX) <!-- TODO: add the arXiv identifier once it is assigned -->
+> [arXiv:XXXX.XXXXX](https://arxiv.org/abs/XXXX.XXXXX) 
 
 This repository classifies four-dimensional projecting tops and computes the topological and lattice data of the K3-fibred building blocks they define. It then searches for pairs of building blocks that can be glued into compact $G_2$ manifolds by the twisted connected sum (TCS) construction.
 
@@ -63,7 +63,6 @@ TCS_tops/
 │   └── julia/
 │       ├── embeddings.jl        primitive embeddings with OSCAR (Appendix B)
 │       ├── Project.toml         Julia environment (OSCAR 1.5.1, JSON3 1.14.3)
-│       └── Manifest.toml
 ├── notebooks/                   the pipeline, one notebook per step
 ├── examples/Example Top.ipynb   a worked example 
 ├── scripts/                     command-line versions of the four generating notebooks
@@ -138,7 +137,7 @@ If you use this code or data, please cite the paper:
 @article{BraunHeyesLarfors,
   author        = {Braun, Andreas P. and Heyes, Elli and Larfors, Magdalena},
   title         = {Classification of projecting tops with applications for {$G_2$} manifolds},
-  year          = {XXXX},
+  year          = {2026},
   eprint        = {XXXX.XXXXX},
   archivePrefix = {arXiv}
 }
